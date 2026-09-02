@@ -1,91 +1,94 @@
-# AI API 설계 및 구현 문서
+# API 설계 및 구현 문서
 
-## 1. 개요
+## 목차
 
-### 1.1 목적
-
-물물교환 서비스에서 사용자가 등록한 상품 정보를 기반으로
-상품의 예상 시장 가치를 산정하기 위한 AI API를 제공한다.
-
-LLM은 상품 분석 및 가격 정보 탐색을 담당하고,
-알고리즘은 수집된 가격 데이터를 기반으로 최종 가치를 계산한다.
+1. [API 엔드포인트](#1-api-엔드포인트)
+2. [API 상세 명세](#2-api-상세-명세)
+3. [서비스 구조 및 연동 관계](#3-서비스-구조-및-연동-관계)
+4. [API 호출 테스트](#4-api-호출-테스트)
 
 ---
 
-# 2. API 엔드포인트 목록
+# 1. API 엔드포인트
+
+사용하는 API의 엔드포인트와 기능을 정리한다.
 
 | Method | Endpoint | 기능 |
 | --- | --- | --- |
-| POST | `/estimate-value` | 상품 정보를 분석하여 예상 가치를 산정 |
-| POST | `/analyze-image` | 상품 이미지를 분석하여 상품 정보를 추출 |
-| POST | `/generate-message` | 사용자 성향을 바탕으로 거래 메시지를 생성 |
+| POST | `/example` | 기능 설명 |
+| POST | `/example2` | 기능 설명 |
+
+### 예시
+
+| Method | Endpoint | 기능 |
+| --- | --- | --- |
+| POST | `/estimate-value` | 상품의 예상 가치를 산정 |
+| POST | `/analyze-image` | 상품 이미지에서 정보를 추출 |
 
 ---
 
-# 3. API 상세 명세
+# 2. API 상세 명세
 
-## 3.1 `POST /estimate-value`
+각 API의 입력값과 출력값을 정리한다.
+
+## 2.1 `POST /example`
 
 ### 기능
 
-사용자가 입력한 상품 제목과 설명을 분석하고,
-상품의 가격 정보를 검색하여 예상 거래 가치를 계산한다.
-
----
+- API 기능 설명
 
 ### Request
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| `title` | string | O | 상품 제목 |
-| `description` | string | O | 상품 설명 |
-
-### Request 예시
+| `field1` | string | O | 입력값 설명 |
+| `field2` | integer | X | 입력값 설명 |
 
 ```json
 {
-  "title": "햇반",
-  "description": "햇반 210g 1개입니다."
+  "field1": "example",
+  "field2": 1
 }
 ```
-
----
 
 ### Response
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `product_name` | string | 분석된 상품명 |
-| `estimated_value` | integer | 예상 상품 가치 |
-| `unit` | string | 가격 기준 단위 |
-| `confidence` | string | 산정 결과 신뢰 수준 |
-
-### Response 예시
+| `result` | string | 결과 설명 |
+| `value` | integer | 결과값 설명 |
 
 ```json
 {
-  "product_name": "CJ 햇반 210g",
-  "estimated_value": 1300,
-  "unit": "1개",
-  "confidence": "high"
+  "result": "success",
+  "value": 1000
+}
+```
+
+### 예시
+
+`POST /estimate-value`
+
+```json
+{
+  "title": "햇반",
+  "description": "햇반 210g 1개"
+}
+```
+
+```json
+{
+  "estimated_value": 1300
 }
 ```
 
 ---
 
-### 처리 과정
+# 3. 서비스 구조 및 연동 관계
 
-1. 상품 제목과 설명을 입력받는다.
-2. LLM이 상품명, 브랜드, 규격, 수량을 분석한다.
-3. 상품 가격 정보를 검색한다.
-4. 묶음 상품의 경우 개당 가격으로 환산한다.
-5. 이상 가격 데이터를 제거한다.
-6. 정상 가격들의 평균 또는 대표 가격을 계산한다.
-7. 최종 예상 가치를 반환한다.
+API가 전체 서비스에서 담당하는 역할과 연동 구조를 설명한다.
 
----
-
-# 4. 서비스 전체 구조 및 연동 관계
+## 전체 구조
 
 ```text
 사용자
@@ -94,83 +97,73 @@ Frontend
  ↓
 Backend
  ↓
-AI API
- ├─ 상품 정보 분석
- ├─ 가격 검색
- └─ 가치 계산 알고리즘
+AI API Server
+ ↓
+AI Model / Algorithm
  ↓
 Backend
  ↓
 Frontend
 ```
 
-```mermaid
-flowchart LR
+## API 역할
 
-    User[사용자]
-    FE[Frontend]
-    BE[Backend]
-    API[AI API]
-    LLM[LLM]
-    Search[Web Search]
-    Algorithm[Value Algorithm]
+- Backend에서 필요한 데이터를 AI API로 전달한다.
+- AI API는 모델이나 알고리즘을 이용해 결과를 생성한다.
+- 생성된 결과를 Backend에 반환하여 서비스 기능에 활용한다.
 
-    User --> FE
-    FE --> BE
-    BE --> API
+### 예시
 
-    API --> LLM
-    LLM --> Search
-    Search --> API
-
-    API --> Algorithm
-    Algorithm --> API
-
-    API --> BE
-    BE --> FE
-```
-
-### API의 역할
-
-`/estimate-value` API는 일반 Backend에서 직접 처리하기 어려운
-상품 의미 분석 및 가격 정보 수집을 담당한다.
-
-Backend는 상품 정보를 AI API에 전달하고,
-AI API에서 반환한 예상 가치를 상품 등록 및 교환 가치 비교 기능에 활용한다.
+`/estimate-value` API는 상품 정보를 전달받아 예상 가치를 계산하고,
+계산 결과를 Backend에 반환한다.
 
 ---
 
-# 5. API 호출 테스트
+# 4. API 호출 테스트
 
-## 호출 예시
+구현한 API를 실제로 호출하고 결과를 확인한다.
+
+## 4.1 `POST /example`
+
+### Request
+
+```bash
+curl -X POST "http://localhost:8000/example" \
+-H "Content-Type: application/json" \
+-d '{
+  "field1": "example"
+}'
+```
+
+### Response
+
+```json
+{
+  "result": "success"
+}
+```
+
+### 테스트 결과
+
+- HTTP Status: `200 OK`
+- 결과: 정상 동작
+
+### 예시
 
 ```bash
 curl -X POST "http://localhost:8000/estimate-value" \
 -H "Content-Type: application/json" \
 -d '{
   "title": "햇반",
-  "description": "햇반 210g 1개입니다."
+  "description": "햇반 210g 1개"
 }'
 ```
 
-## 실제 응답 예시
-
 ```json
 {
-  "product_name": "CJ 햇반 210g",
-  "estimated_value": 1300,
-  "unit": "1개",
-  "confidence": "high"
+  "estimated_value": 1300
 }
 ```
 
-## 테스트 결과
-
-| 항목 | 결과 |
-| --- | --- |
-| HTTP Status | 200 |
-| 상품 정보 분석 | 성공 |
-| 가격 검색 | 성공 |
-| 개당 가격 환산 | 성공 |
-| 최종 가치 계산 | 성공 |
-| Response Schema | 정상 |
+- HTTP Status: `200 OK`
+- 결과: 정상 동작
