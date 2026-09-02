@@ -118,12 +118,12 @@ deploy |
 <br />
 
 ## ERD
-> ERD 이미지 또는 링크 삽입
+> [ERD 이미지 또는 링크 삽입](https://www.erdcloud.com/d/miNaQP4YaxBpfsTkg)
 
 <br />
 
 ## API
-1. [API 인증 흐름](API 인증 흐름 링크)
+1. [API 인증 흐름](https://docs.google.com/spreadsheets/d/1wpmxCn2-4M9z9CI3jKXCbItgmV6d0PRqrLsxyIEu2kE/edit?usp=sharing)
 2. [API 응답 규격](응답 규격 링크)
 3. [에러 메세지 목록](에러 목록 링크)
 
