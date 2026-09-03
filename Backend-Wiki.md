@@ -118,7 +118,8 @@ deploy |
 <br />
 
 ## ERD
-> [ERD 이미지 또는 링크 삽입](https://www.erdcloud.com/d/miNaQP4YaxBpfsTkg)
+> [ERD 이미지 또는 링크 삽입](https://www.erdcloud.com/d/miNaQP4YaxBpfsTkg) <br>
+> [ERD 설계 문서](https://app.notion.com/p/ERD-3ce5a271d7ac80de9c6ad38eadb42533)
 
 <br />
 
