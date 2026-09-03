@@ -17,17 +17,17 @@
 
 사용하는 API의 엔드포인트와 기능을 정리한다.
 
-| Method | Endpoint | 기능 |
-| --- | --- | --- |
-| POST | `/api/vision/analyze-item` | 상품 이미지 1~3장으로 검열 + 제품 식별 + 등록용 제목/설명 초안 생성 |
-| POST | `/api/moderation/check-text` | 최종 제목·내용 검열 |
-| POST | `/api/value/estimate-price` | 시세 검색 및 가치 범위(기준가/하한/상한) 산정 |
-| POST | `/api/chatbot/ask` | 정책 문서 검색(RAG) 기반 챗봇 답변 및 화면 이동 제안 |
-| POST | `/api/search/rank-candidates` | 취향 신호 기반 후보 물건 순위 매김 |
-| POST | `/api/chat/draft-opening-message` | 첫 메시지 초안 생성 |
-| POST | `/api/chat/refine-message` | 채팅 메시지 톤 다듬기 |
-| POST | `/api/chat/simulate-negotiation` | AI협상 시뮬레이션 응답 생성 |
-| POST | `/api/chat/simulation-feedback` | AI협상 시뮬레이션 피드백 생성 |
+| 기능 번호 | Method | Endpoint | 기능 |
+| --- | --- | --- | --- |
+| 기능1 | POST | `/api/vision/analyze-item` | 상품 이미지 1~3장으로 검열 + 제품 식별 + 등록용 제목/설명 초안 생성 |
+| 기능2 | POST | `/api/moderation/check-text` | 최종 제목·내용 검열 |
+| 기능3 | POST | `/api/value/estimate-price` | 시세 검색 및 가치 범위(기준가/하한/상한) 산정 |
+| 기능4 | POST | `/api/chatbot/ask` | 정책 문서 검색(RAG) 기반 챗봇 답변 및 화면 이동 제안 |
+| 기능5 | POST | `/api/search/rank-candidates` | 취향 신호 기반 후보 물건 순위 매김 |
+| 기능6 | POST | `/api/chat/draft-opening-message` | 첫 메시지 초안 생성 |
+| 기능7 | POST | `/api/chat/refine-message` | 채팅 메시지 톤 다듬기 |
+| 기능8 | POST | `/api/chat/simulate-negotiation` | AI협상 시뮬레이션 응답 생성 |
+| 기능8| POST | `/api/chat/simulation-feedback` | AI협상 시뮬레이션 피드백 생성 |
 
 > 참고: `/api/v1/ai/products/smart-search`(Frontend → Backend)는 Spring이 담당하는 엔드포인트로, 인증·모임 소속 확인·가격 필터링·취향 신호 DB 조회를 처리한 뒤 `/api/search/rank-candidates`를 호출한다. 본 문서(AI 서버) 범위 밖이라 위 표에는 포함하지 않았다.
 
