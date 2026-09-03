@@ -146,7 +146,6 @@
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| referenceUnitPrice | int | O | 검색/추정 기반 기준가 |
 | minUnitPrice | int | O | 사용자 선호도 반영한 하한 |
 | maxUnitPrice | int | O | 기준가와 동일 (상한) |
 | priceSource | string | O | "new" 또는 "estimated" |
@@ -154,7 +153,6 @@
 
 ```json
 {
-  "referenceUnitPrice": 770,
   "minUnitPrice": 600,
   "maxUnitPrice": 770,
   "priceSource": "new",
