@@ -671,151 +671,226 @@ AI 서버는 이미 필터링·조회가 끝난 데이터를 받아 "순위를 �
 
 구현한 API를 실제로 호출하고 결과를 확인한다.
 
-> 아래는 틀만 만들어둔 상태입니다. 각 엔드포인트를 실제로 호출한 뒤 Response와 테스트 결과를 채워 넣어야 합니다.
+> 아래 요청/응답은 명세에 맞춰 구성한 예시값입니다. 실제 서버를 호출해 받은 응답이 아니므로, 제출 전 반드시 실제로 호출해서 이 예시를 실측 결과로 교체해야 합니다.
 
 ## 4.1 `POST /api/vision/analyze-item`
 
-```bash
-curl -X POST "http://localhost:8000/api/vision/analyze-item" \
--F "images=@sample.jpg"
+**요청 예시** (multipart/form-data — JSON 아님, 파일 2장 첨부)
 ```
+images: mouse_front.jpg, mouse_back.jpg
+```
+
+**응답 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "isAppropriate": true,
+  "rejectionReason": null,
+  "title": "로지텍 M302 무선 마우스 교환해요",
+  "content": "로지텍 M302 무선 마우스입니다. 구매한 지 6개월 정도 됐고 외관 사용감은 적은 편이에요. 배터리와 USB 리시버 모두 포함되어 있습니다.",
+  "confidence": 0.95
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(정상 케이스 / 422 케이스 / confidence 낮은 케이스 각각 테스트)`
+
+**응답 예시 (검열 실패, 422)**
+```json
+{
+  "error": "unrelated_photo",
+  "message": "상품과 무관한 사진이 섞여 있어요. 교환할 물건이 담긴 사진으로 다시 올려주세요"
+}
+```
 
 ## 4.2 `POST /api/moderation/check-text`
 
-```bash
-curl -X POST "http://localhost:8000/api/moderation/check-text" \
--H "Content-Type: application/json" \
--d '{
-  "title": "로지텍 M302 마우스 교환해요",
-  "content": "사용감 적은 상태입니다."
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "title": "로지텍 M302 무선 마우스 교환해요",
+  "content": "구매한 지 6개월 정도 됐고 외관 사용감은 적은 편이에요. 배터리와 USB 리시버 모두 포함되어 있습니다."
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(통과 케이스 / 6개 차단 사유별 케이스)`
+
+**응답 예시 (통과, 200)**
+> 본문 없음 — 상태 코드 200만 반환.
+
+**요청 예시 (차단 케이스)**
+```json
+{
+  "title": "마우스 팔아요, 연락은 010-1234-5678로 주세요",
+  "content": "직거래 우선, 가격 협의 가능합니다."
+}
+```
+
+**응답 예시 (차단, 422)**
+```json
+{ "error": "personal_contact", "message": "개인 연락처는 채팅으로만 주고받을 수 있어요. 게시글에서 연락처를 제거해주세요." }
+```
 
 ## 4.3 `POST /api/value/estimate-price`
 
-```bash
-curl -X POST "http://localhost:8000/api/value/estimate-price" \
--H "Content-Type: application/json" \
--d '{
-  "title": "햇반",
-  "content": "햇반 210g 1개",
-  "valueTolerance": 0.5,
-  "tradeSpeed": 0.5
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "title": "로지텍 M302 무선 마우스 교환해요",
+  "content": "구매한 지 6개월 정도 됐고 외관 사용감은 적은 편이에요.",
+  "valueTolerance": 0.6,
+  "tradeSpeed": 0.4
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(검색 성공 / estimated 전환 케이스 둘 다 테스트, web_search 포함이라 응답시간 별도 기록)`
+
+**응답 예시**
+```json
+{
+  "referenceUnitPrice": 15000,
+  "minUnitPrice": 12570,
+  "maxUnitPrice": 15000,
+  "priceSource": "new",
+  "confidence": null
+}
+```
+
+**응답 예시 (검색 실패, estimated 전환)**
+```json
+{
+  "referenceUnitPrice": 8000,
+  "minUnitPrice": 6480,
+  "maxUnitPrice": 8000,
+  "priceSource": "estimated",
+  "confidence": 0.4
+}
+```
 
 ## 4.4 `POST /api/chatbot/ask`
 
-```bash
-curl -X POST "http://localhost:8000/api/chatbot/ask" \
--H "Content-Type: application/json" \
--d '{
-  "message": "탈퇴는 어떻게 해요?"
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "message": "탈퇴는 어떻게 해요?",
+  "history": []
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(정책 질문 성공 / 화면 이동 / 매칭 실패 3가지 케이스. 2단계 Before-After 비교는 별도 섹션)`
+
+**응답 예시**
+```json
+{
+  "answer": "탈퇴는 마이페이지 > 계정 설정 > 탈퇴하기에서 진행하실 수 있어요. 탈퇴 후 7일 뒤 데이터가 완전히 삭제돼요.",
+  "action": { "label": "마이페이지로 이동", "screen": "MY_PAGE" }
+}
+```
+
+**요청 예시 (정책 매칭 실패)**
+```json
+{
+  "message": "환불 정책이 뭐예요?",
+  "history": []
+}
+```
+
+**응답 예시**
+```json
+{
+  "answer": "정확한 답변을 찾지 못했어요. 1:1 문의로 연결해드릴까요?",
+  "action": { "label": "1:1 문의하기", "screen": "INQUIRY" }
+}
+```
 
 ## 4.5 `POST /api/search/rank-candidates`
 
-```bash
-curl -X POST "http://localhost:8000/api/search/rank-candidates" \
--H "Content-Type: application/json" \
--d '{
-  "candidates": [{"item_id": "item_1", "title": "...", "description": "..."}],
-  "preference_text": "캠핑용품 좋아해요"
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "candidates": [
+    { "item_id": "item_101", "title": "코베아 트레일마스터 4인용 텐트", "description": "사용감 적고 상태 양호" },
+    { "item_id": "item_102", "title": "로지텍 MX 마스터 무선 마우스", "description": "구매한 지 1년, 상태 양호" },
+    { "item_id": "item_103", "title": "네파 등산 배낭 40L", "description": "몇 번 사용, 지퍼 살짝 마모" }
+  ],
+  "preference_text": "캠핑 용품 위주로 찾고 있어요",
+  "wishlist_titles": ["코베아 미니 버너"],
+  "recent_search_keywords": ["텐트", "캠핑 의자"],
+  "requested_item_titles": [],
+  "completed_trade_titles": ["몽벨 거위털 침낭"]
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(신호 1개만 있는 경우, 여러 신호 조합인 경우)`
+
+**응답 예시**
+```json
+{ "results": ["item_101", "item_103"] }
+```
 
 ## 4.6 `POST /api/chat/draft-opening-message`
 
-```bash
-curl -X POST "http://localhost:8000/api/chat/draft-opening-message" \
--H "Content-Type: application/json" \
--d '{
-  "chat_room_id": "room_001",
-  "requested_item": {"item_id": "item_456", "quantity": 1},
-  "offered_items": [{"item_id": "item_123", "quantity": 1}]
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "chat_room_id": "room_20260903_01",
+  "requested_item": { "item_id": "item_456", "quantity": 1 },
+  "offered_items": [{ "item_id": "item_123", "quantity": 1 }]
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(상대 프로필 3항목 조합을 바꿔가며 톤 차이 확인)`
+
+**응답 예시**
+```json
+{ "draft_message": "안녕하세요! 텐트와 마우스 교환 문의드려요. 혹시 교환 가능하실까요?" }
+```
 
 ## 4.7 `POST /api/chat/refine-message`
 
-```bash
-curl -X POST "http://localhost:8000/api/chat/refine-message" \
--H "Content-Type: application/json" \
--d '{
-  "chat_room_id": "room_001",
-  "original_text": "5천원 더는 안 됩니다"
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "chat_room_id": "room_20260903_01",
+  "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요"
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(반말 원문, 짧은 캐주얼 표현 등 케이스별 테스트)`
+
+**응답 예시**
+```json
+{ "refined_text": "말씀 주신 조건은 조금 어려울 것 같아요. 혹시 다른 물건으로 조율해볼 수 있을까요?" }
+```
 
 ## 4.8 `POST /api/chat/simulate-negotiation`
 
-```bash
-curl -X POST "http://localhost:8000/api/chat/simulate-negotiation" \
--H "Content-Type: application/json" \
--d '{
-  "opponent_item": {"title": "..."},
-  "my_offered_items": [{"title": "..."}],
-  "opponent_style_profile": {},
-  "conversation_history": [],
-  "user_message": "안녕하세요, 교환 가능할까요?"
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "opponent_item": { "title": "몽벨 거위털 침낭", "condition": "사용감 적음" },
+  "my_offered_items": [{ "title": "코베아 트레일마스터 4인용 텐트", "condition": "1회 사용" }],
+  "opponent_style_profile": {
+    "tone": "친근하게",
+    "conversationStart": "인사 후 본론",
+    "explanationStyle": "적당히 설명",
+    "opinionExpression": "자연스럽게",
+    "proposalStyle": "상황 설명 후 제안",
+    "conditionNegotiation": "적당히 조율",
+    "scheduleNegotiation": "여러 옵션 제시"
+  },
+  "conversation_history": [],
+  "user_message": "안녕하세요! 침낭 상태 괜찮으면 텐트랑 교환하고 싶어요."
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(2~3턴 연속 호출로 톤 일관성 확인)`
+
+**응답 예시**
+```json
+{ "opponent_reply": "안녕하세요! 침낭은 몇 번 안 써서 상태 좋아요. 혹시 텐트는 몇 인용인가요?" }
+```
 
 ## 4.9 `POST /api/chat/simulation-feedback`
 
-```bash
-curl -X POST "http://localhost:8000/api/chat/simulation-feedback" \
--H "Content-Type: application/json" \
--d '{
-  "conversation_history": [
-    {"role": "user", "content": "..."},
-    {"role": "assistant", "content": "..."}
-  ]
-}'
-```
+**요청 예시**
 ```json
-(실제 응답 붙여넣기)
+{
+  "conversation_history": [
+    { "role": "user", "content": "안녕하세요! 침낭 상태 괜찮으면 텐트랑 교환하고 싶어요." },
+    { "role": "assistant", "content": "안녕하세요! 침낭은 몇 번 안 써서 상태 좋아요. 혹시 텐트는 몇 인용인가요?" },
+    { "role": "user", "content": "4인용이에요. 침낭 사이즈도 알 수 있을까요?" }
+  ],
+  "opponent_style_profile": {
+    "tone": "친근하게",
+    "conversationStart": "인사 후 본론"
+  }
+}
 ```
-- HTTP Status: `(확인 필요)`
-- 결과: `(빈 이력 / 일반 이력 각 1회 테스트)`
+
+**응답 예시**
+```json
+{ "feedback": "물건 상태를 먼저 물어본 점이 좋았어요. 다음번엔 교환 후 배송/직거래 방식까지 먼저 제안해보면 대화가 더 빨리 진전될 수 있어요." }
+```
