@@ -27,7 +27,7 @@
 | 기능6 | POST | `/api/chat/draft-opening-message` | 첫 메시지 초안 생성 |
 | 기능7 | POST | `/api/chat/refine-message` | 채팅 메시지 톤 다듬기 |
 | 기능8 | POST | `/api/chat/simulate-negotiation` | AI협상 시뮬레이션 응답 생성 |
-| 기능8| POST | `/api/chat/simulation-feedback` | AI협상 시뮬레이션 피드백 생성 |
+| 기능8 | POST | `/api/chat/simulation-feedback` | AI협상 시뮬레이션 피드백 생성 |
 
 > 참고: `/api/v1/ai/products/smart-search`(Frontend → Backend)는 Spring이 담당하는 엔드포인트로, 인증·모임 소속 확인·가격 필터링·취향 신호 DB 조회를 처리한 뒤 `/api/search/rank-candidates`를 호출한다. 본 문서(AI 서버) 범위 밖이라 위 표에는 포함하지 않았다.
 
@@ -48,6 +48,12 @@
 | --- | --- | --- | --- |
 | images | file[] | O | 상품 이미지 배열 (jpg/jpeg/png/webp, 최대 5mb, 1~3장) |
 
+요청 예시 (multipart/form-data — JSON 아님)
+
+```
+images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
+```
+
 ### Response
 
 | 필드 | 타입 | 필수 | 설명 |
@@ -58,13 +64,15 @@
 | content | string | O (confidence < 0.25이면 null) | 게시글 상세내용 |
 | confidence | float | O | 0.0~1.0 확신도 |
 
-```json
+응답 예시
+
+```
 {
   "isAppropriate": true,
   "rejectionReason": null,
-  "title": "로지텍 M302 마우스 교환해요",
-  "content": "로지텍 M302 무선 마우스입니다. 사용감 적은 상태에요.",
-  "confidence": 0.98
+  "title": "햇반 210g 새 제품 4개 교환해요",
+  "content": "햇반 210g 새 제품입니다. 24개입 세트 중 4개를 교환하려고요. 미개봉 상태입니다.",
+  "confidence": 0.97
 }
 ```
 
@@ -81,7 +89,8 @@
 | 422 | 검열된 이미지 (금지 품목) | `{"error": "prohibited_item", "message": "..."}` |
 | 422 | 검열된 이미지 (상품과 무관한 사진 포함) | `{"error": "unrelated_photo", "message": "..."}` |
 | 422 | 검열된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "multiple_items_mixed", "message": "..."}` |
-| 500 | Claude API 오류를 표준 포맷으로 감싼 내부 오류 | `{"error": "internal_error"}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
 
 ### 실패 시 처리 정책
 - 요청이 실패하면(500 등) 검열 결과를 알 수 없으므로 등록을 진행할 수 없다. 재업로드/재시도를 안내한다.
@@ -101,6 +110,15 @@
 | title | string | O | 최종 제목 |
 | content | string | O | 최종 상세 내용 |
 
+요청 예시
+
+```
+{
+  "title": "햇반 210g 새 제품 4개 교환해요",
+  "content": "24개입 세트로 구매했는데 다 못 먹을 것 같아서 4개만 교환하려고요. 미개봉 새 제품이고 유통기한은 2027년 6월까지예요."
+}
+```
+
 ### Response
 > 성공(200) 시 응답 본문 없음. 상태 코드만으로 통과 여부를 판단하며, 422/500일 때만 본문의 `message`를 확인한다.
 
@@ -119,7 +137,9 @@
 | 422 | 개인 연락처 노출 | `{"error": "personal_contact"}` |
 | 422 | 광고성 스팸 | `{"error": "spam_content"}` |
 | 422 | 서로 다른 물건 여러 개가 하나의 게시물에 섞임 | `{"error": "multiple_items_mixed"}` |
-| 500 | Claude API 오류 또는 파싱 실패(재시도 후)를 감싼 내부 오류 | `{"error": "internal_error"}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
 
 ### 실패 시 처리 정책
 - 요청 실패 시(500 등) 등록을 진행할 수 없다. 재시도를 안내한다.
@@ -142,19 +162,34 @@
 | valueTolerance | float | O | "가치 유연성" 슬라이더 값 (0.0~1.0) |
 | tradeSpeed | float | O | "판매 속도" 슬라이더 값 (0.0~1.0) |
 
+요청 예시
+
+```
+{
+  "title": "햇반 210g 새 제품 4개 교환해요",
+  "content": "24개입 세트로 구매했는데 다 못 먹을 것 같아서 4개만 교환하려고요. 미개봉 새 제품이에요.",
+  "valueTolerance": 0.6,
+  "tradeSpeed": 0.4
+}
+```
+
 ### Response
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
+| referenceUnitPrice | int | O | 검색/추정 기반 기준가 |
 | minUnitPrice | int | O | 사용자 선호도 반영한 하한 |
 | maxUnitPrice | int | O | 기준가와 동일 (상한) |
 | priceSource | string | O | "new" 또는 "estimated" |
 | confidence | float | O (priceSource가 "new"이면 null) | estimated일 때만 의미 있음 |
 
-```json
+응답 예시
+
+```
 {
-  "minUnitPrice": 600,
-  "maxUnitPrice": 770,
+  "referenceUnitPrice": 1300,
+  "minUnitPrice": 1090,
+  "maxUnitPrice": 1300,
   "priceSource": "new",
   "confidence": null
 }
@@ -180,7 +215,9 @@
 | 400 | 상세 설명(content) 누락 | `{"error": "missing_content"}` |
 | 400 | 가치 허용 범위(valueTolerance) 누락 | `{"error": "missing_value_tolerance"}` |
 | 400 | 거래 속도 선호도(tradeSpeed) 누락 | `{"error": "missing_trade_speed"}` |
-| 500 | Claude API 오류 또는 파싱 실패(재시도 후)를 감싼 내부 오류 | `{"error": "internal_error"}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
 
 ### 실패 시 처리 정책
 - 기능2 통과 직후 동기로 호출된다. 실패 시(500) 가치 데이터를 알 수 없으므로 등록을 차단하고 재시도를 안내한다.
@@ -201,6 +238,15 @@
 | message | string | O | 사용자 채팅 |
 | history | array | X | 이전 대화 목록 (최근 10개로 제한) |
 
+요청 예시
+
+```
+{
+  "message": "탈퇴는 어떻게 해요?",
+  "history": []
+}
+```
+
 ### Response
 
 | 필드 | 타입 | 필수 | 설명 |
@@ -208,8 +254,13 @@
 | answer | string | O | LLM 답변 |
 | action | object / null | - | 화면 이동 정보 (label, screen enum), 없으면 null |
 
-```json
-{ "answer": "탈퇴는 마이페이지 > 탈퇴 절차에서 진행하실 수 있어요.", "action": null }
+응답 예시
+
+```
+{
+  "answer": "탈퇴는 마이페이지 > 계정 설정 > 탈퇴하기에서 진행하실 수 있어요. 탈퇴 후 7일 뒤 데이터가 완전히 삭제돼요.",
+  "action": { "label": "마이페이지로 이동", "screen": "MY_PAGE" }
+}
 ```
 
 ### 내부 처리
@@ -220,7 +271,9 @@
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
 | 400 | 입력창에 아무 입력이 없음 | `{"error": "empty_message", "message": "메시지를 입력해주세요"}` |
-| 500 | Claude API 오류 또는 파싱 실패(재시도 후)를 감싼 내부 오류 | `{"error": "internal_error"}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
 
 ### 실패 시 처리 정책
 - 실패 시(500) 채팅창에 오류 메시지와 재전송 버튼 표시. 다른 화면에 영향 없음.
@@ -247,14 +300,33 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 > preference_text 이하 5개는 전부 선택이지만, 이 엔드포인트가 호출된다는 것 자체가 "최소 하나는 값이 있다"는 뜻이다.
 
+요청 예시
+
+```
+{
+  "candidates": [
+    { "item_id": "item_101", "title": "다우니 섬유유연제 4L 새 제품 여분", "description": "대용량으로 구매했는데 2병이 생겨서 1병 교환합니다. 미개봉 새 제품" },
+    { "item_id": "item_102", "title": "질레트 퓨전 면도날 8입 중 여분 4개", "description": "새 제품 미개봉, 다른 브랜드로 바꾸면서 여분이 생겼어요" },
+    { "item_id": "item_103", "title": "동서 맥심 스틱커피 100개입 중 여분 30개", "description": "새 제품, 다 못 마실 것 같아 나눔합니다" }
+  ],
+  "preference_text": "세제나 생필품 여분 있으면 좋아요",
+  "wishlist_titles": ["질레트 퓨전 면도날 새 제품 여분"],
+  "recent_search_keywords": ["섬유유연제", "생필품 나눔"],
+  "requested_item_titles": [],
+  "completed_trade_titles": ["다우니 섬유유연제 4L 새 제품 여분"]
+}
+```
+
 ### Response
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | results | array<string> | O | 순위 매겨진 item_id 배열 (3~5개) |
 
-```json
-{ "results": ["item_456", "item_789"] }
+응답 예시
+
+```
+{ "results": ["item_101", "item_102"] }
 ```
 
 ### 내부 처리
@@ -265,7 +337,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
 | 400 | candidates가 비어있음 | `{"error": "missing_candidates"}` |
-| 500 | Claude API 오류 또는 파싱 실패(재시도 후)를 감싼 내부 오류 | `{"error": "internal_error"}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
 
 ### 실패 시 처리 정책
 - Claude API 실패(500)는 기술적 오류이므로 fallback 없이 그대로 에러 처리.
@@ -290,14 +364,26 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | `offered_items[].item_id` | string | O | 제안한 물건 ID (1개 이상) |
 | `offered_items[].quantity` | number | O | 제안 물건별 수량 |
 
+요청 예시
+
+```
+{
+  "chat_room_id": "room_20260903_01",
+  "requested_item": { "item_id": "item_456", "quantity": 1 },
+  "offered_items": [{ "item_id": "item_123", "quantity": 1 }]
+}
+```
+
 ### Response
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | `draft_message` | string | O | 입력창에 채워질 초안 메시지 텍스트 |
 
-```json
-{ "draft_message": "안녕하세요! 텐트와 교환 문의드려요. 혹시 교환 가능하실까요?" }
+응답 예시
+
+```
+{ "draft_message": "안녕하세요! 섬유유연제랑 햇반 교환 문의드려요. 혹시 교환 가능하실까요?" }
 ```
 
 ### 내부 처리
@@ -310,7 +396,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | 400 | chat_room_id가 없음 | `{"error": "missing_chat_room_id"}` |
 | 400 | requested_item이 없거나 item_id/quantity 누락 | `{"error": "missing_requested_item"}` |
 | 400 | offered_items가 없거나 빈 배열 | `{"error": "missing_offered_items"}` |
-| 500 | Claude API 호출 실패 또는 파싱 실패(재시도 후) | `{"error": "model_api_error", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
 
 ### 실패 시 처리 정책
 - 500으로 실패해도 채팅방 개설 자체는 막지 않는다. 입력창을 빈 상태로 두고 사용자가 직접 작성하게 한다.
@@ -331,14 +419,25 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | `chat_room_id` | string | O | 채팅방 식별자. Backend가 양측 프로필을 내부 조회 |
 | `original_text` | string | O (공백/빈 문자열 불가) | 사용자가 작성한 원본 메시지 |
 
+요청 예시
+
+```
+{
+  "chat_room_id": "room_20260903_01",
+  "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요"
+}
+```
+
 ### Response
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | `refined_text` | string | O | 다듬어진 메시지 텍스트 (미리보기용, 자동 적용 아님) |
 
-```json
-{ "refined_text": "죄송하지만 이 가격 밑으로는 어려울 것 같아요. 다른 조건에서 조율해드릴 수 있는 부분이 있는지 같이 찾아볼까요?" }
+응답 예시
+
+```
+{ "refined_text": "말씀 주신 조건은 조금 어려울 것 같아요. 혹시 다른 물건으로 조율해볼 수 있을까요?" }
 ```
 
 ### 내부 처리
@@ -350,7 +449,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | --- | --- | --- |
 | 400 | `original_text`가 빈 문자열이거나 공백만 있음 | `{"error": "empty_text", "message": "다듬을 메시지를 먼저 입력해주세요."}` |
 | 400 | `chat_room_id`가 없음 | `{"error": "missing_chat_room_id"}` |
-| 500 | Claude API 호출 실패 또는 파싱 실패(재시도 후) | `{"error": "model_api_error", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
 
 ### 실패 시 처리 정책
 - 500 실패 시 원본 텍스트를 입력창에 그대로 유지, 사용자가 원문 전송 또는 직접 수정 가능.
@@ -375,10 +476,32 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | `conversation_history` | array | O (최초 턴은 빈 배열) | 지금까지의 대화 전체 |
 | `user_message` | string | O (공백 불가) | 이번 턴 사용자 입력 |
 
+요청 예시
+
+```
+{
+  "opponent_item": { "title": "다우니 섬유유연제 4L 새 제품 여분", "condition": "미개봉 새 제품" },
+  "my_offered_items": [{ "title": "햇반 210g 새 제품 4개 (24개입 세트 중 여분)", "condition": "미개봉 새 제품" }],
+  "opponent_style_profile": {
+    "tone": "친근하게",
+    "conversationStart": "인사 후 본론",
+    "explanationStyle": "적당히 설명",
+    "opinionExpression": "자연스럽게",
+    "proposalStyle": "상황 설명 후 제안",
+    "conditionNegotiation": "적당히 조율",
+    "scheduleNegotiation": "여러 옵션 제시"
+  },
+  "conversation_history": [],
+  "user_message": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요."
+}
+```
+
 ### Response
 
-```json
-{ "opponent_reply": "오, 좋은 조건이네요. 어떤 물건을 추가로 생각하고 계세요?" }
+응답 예시
+
+```
+{ "opponent_reply": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" }
 ```
 
 ### 내부 처리
@@ -393,7 +516,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | 400 | 상대방 아이템 정보(`opponent_item`) 누락 | `{"error": "missing_opponent_item"}` |
 | 400 | 내가 제안한 아이템 목록(`my_offered_items`)이 없거나 빈 배열 | `{"error": "missing_my_offered_items"}` |
 | 400 | 상대방 협상 스타일 프로필(`opponent_style_profile`)이 없음 | `{"error": "missing_opponent_style_profile"}` |
-| 500 | Claude API 호출 실패 또는 파싱 실패(재시도 후) | `{"error": "model_api_error", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
 
 ### 실패 시 처리 정책
 - 응답생성 실패 시 마지막 사용자 메시지는 대화 이력에 남기고 재시도 가능하게 한다.
@@ -414,10 +539,28 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | `conversation_history` | array | O | 전체 대화 흐름 (빈 배열이면 에러) |
 | `opponent_style_profile` | object | X | 어떤 성향의 상대와 연습했는지 맥락 제공 |
 
+요청 예시
+
+```
+{
+  "conversation_history": [
+    { "role": "user", "content": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요." },
+    { "role": "assistant", "content": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" },
+    { "role": "user", "content": "햇반 4개 드릴 수 있어요. 섬유유연제 용량은 어떻게 되나요?" }
+  ],
+  "opponent_style_profile": {
+    "tone": "친근하게",
+    "conversationStart": "인사 후 본론"
+  }
+}
+```
+
 ### Response
 
-```json
-{ "feedback": "가격 대신 다른 조건으로 조율 가능한지 한 번 더 물어보면 협상 여지를 넓힐 수 있어요." }
+응답 예시
+
+```
+{ "feedback": "필요한 개수와 조건을 구체적으로 제시한 점이 좋았어요. 다음번엔 교환 방식(직거래/택배)까지 먼저 제안해보면 대화가 더 빨리 진전될 수 있어요." }
 ```
 
 ### 내부 처리
@@ -428,7 +571,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
 | 400 | `conversation_history`가 빈 배열인 상태로 피드백 요청 | `{"error": "empty_history", "message": "대화 내용이 없어 피드백을 생성할 수 없어요."}` |
-| 500 | Claude API 호출 실패 또는 파싱 실패(재시도 후) | `{"error": "model_api_error", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
 
 ### 실패 시 처리 정책
 - 피드백 생성 실패 시 대화 이력만 소멸시키고 피드백 없이 종료한다.
@@ -667,28 +812,35 @@ AI 서버는 이미 필터링·조회가 끝난 데이터를 받아 "순위를 �
 
 ---
 
-# 4. API 요청 및 응답 예시
+# 4. API 호출 테스트
+
+구현한 API를 실제로 호출하고 결과를 확인한다.
+
+> 아래 요청/응답은 명세에 맞춰 구성한 예시값입니다. 실제 서버를 호출해 받은 응답이 아니므로, 제출 전 반드시 실제로 호출해서 이 예시를 실측 결과로 교체해야 합니다.
 
 ## 4.1 `POST /api/vision/analyze-item`
 
-**요청 예시** (multipart/form-data — JSON 아님, 파일 2장 첨부)
+요청 예시 (multipart/form-data — JSON 아님, 파일 2장 첨부)
+
 ```
-images: mouse_front.jpg, mouse_back.jpg
+images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ```
 
-**응답 예시**
-```json
+응답 예시
+
+```
 {
   "isAppropriate": true,
   "rejectionReason": null,
-  "title": "로지텍 M302 무선 마우스 교환해요",
-  "content": "로지텍 M302 무선 마우스입니다. 구매한 지 6개월 정도 됐고 외관 사용감은 적은 편이에요. 배터리와 USB 리시버 모두 포함되어 있습니다.",
-  "confidence": 0.95
+  "title": "햇반 210g 새 제품 4개 교환해요",
+  "content": "햇반 210g 제품입니다. 24개입 세트로 구매했는데 다 못 먹을 것 같아서 4개만 교환하려고요. 미개봉 새 제품이고 유통기한은 2027년 6월까지예요.",
+  "confidence": 0.97
 }
 ```
 
-**응답 예시 (검열 실패, 422)**
-```json
+응답 예시 (검열 실패, 422)
+
+```
 {
   "error": "unrelated_photo",
   "message": "상품과 무관한 사진이 섞여 있어요. 교환할 물건이 담긴 사진으로 다시 올려주세요"
@@ -697,59 +849,65 @@ images: mouse_front.jpg, mouse_back.jpg
 
 ## 4.2 `POST /api/moderation/check-text`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
-  "title": "로지텍 M302 무선 마우스 교환해요",
-  "content": "구매한 지 6개월 정도 됐고 외관 사용감은 적은 편이에요. 배터리와 USB 리시버 모두 포함되어 있습니다."
+  "title": "햇반 210g 새 제품 4개 교환해요",
+  "content": "24개입 세트로 구매했는데 다 못 먹을 것 같아서 4개만 교환하려고요. 미개봉 새 제품이고 유통기한은 2027년 6월까지예요."
 }
 ```
 
-**응답 예시 (통과, 200)**
+응답 예시 (통과, 200)
 > 본문 없음 — 상태 코드 200만 반환.
 
-**요청 예시 (차단 케이스)**
-```json
+요청 예시 (차단 케이스)
+
+```
 {
-  "title": "마우스 팔아요, 연락은 010-1234-5678로 주세요",
-  "content": "직거래 우선, 가격 협의 가능합니다."
+  "title": "햇반 24개입 세트에서 4개 팔아요, 연락은 010-1234-5678로 주세요",
+  "content": "미개봉 새 제품, 가격 협의 가능합니다."
 }
 ```
 
-**응답 예시 (차단, 422)**
-```json
+응답 예시 (차단, 422)
+
+```
 { "error": "personal_contact", "message": "개인 연락처는 채팅으로만 주고받을 수 있어요. 게시글에서 연락처를 제거해주세요." }
 ```
 
 ## 4.3 `POST /api/value/estimate-price`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
-  "title": "로지텍 M302 무선 마우스 교환해요",
-  "content": "구매한 지 6개월 정도 됐고 외관 사용감은 적은 편이에요.",
+  "title": "햇반 210g 새 제품 4개 교환해요",
+  "content": "24개입 세트로 구매했는데 다 못 먹을 것 같아서 4개만 교환하려고요. 미개봉 새 제품이에요.",
   "valueTolerance": 0.6,
   "tradeSpeed": 0.4
 }
 ```
 
-**응답 예시**
-```json
+응답 예시
+
+```
 {
-  "referenceUnitPrice": 15000,
-  "minUnitPrice": 12570,
-  "maxUnitPrice": 15000,
+  "referenceUnitPrice": 1300,
+  "minUnitPrice": 1090,
+  "maxUnitPrice": 1300,
   "priceSource": "new",
   "confidence": null
 }
 ```
 
-**응답 예시 (검색 실패, estimated 전환)**
-```json
+응답 예시 (검색 실패, estimated 전환)
+
+```
 {
-  "referenceUnitPrice": 8000,
-  "minUnitPrice": 6480,
-  "maxUnitPrice": 8000,
+  "referenceUnitPrice": 12000,
+  "minUnitPrice": 10060,
+  "maxUnitPrice": 12000,
   "priceSource": "estimated",
   "confidence": 0.4
 }
@@ -757,32 +915,36 @@ images: mouse_front.jpg, mouse_back.jpg
 
 ## 4.4 `POST /api/chatbot/ask`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
   "message": "탈퇴는 어떻게 해요?",
   "history": []
 }
 ```
 
-**응답 예시**
-```json
+응답 예시
+
+```
 {
   "answer": "탈퇴는 마이페이지 > 계정 설정 > 탈퇴하기에서 진행하실 수 있어요. 탈퇴 후 7일 뒤 데이터가 완전히 삭제돼요.",
   "action": { "label": "마이페이지로 이동", "screen": "MY_PAGE" }
 }
 ```
 
-**요청 예시 (정책 매칭 실패)**
-```json
+요청 예시 (정책 매칭 실패)
+
+```
 {
   "message": "환불 정책이 뭐예요?",
   "history": []
 }
 ```
 
-**응답 예시**
-```json
+응답 예시
+
+```
 {
   "answer": "정확한 답변을 찾지 못했어요. 1:1 문의로 연결해드릴까요?",
   "action": { "label": "1:1 문의하기", "screen": "INQUIRY" }
@@ -791,31 +953,34 @@ images: mouse_front.jpg, mouse_back.jpg
 
 ## 4.5 `POST /api/search/rank-candidates`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
   "candidates": [
-    { "item_id": "item_101", "title": "코베아 트레일마스터 4인용 텐트", "description": "사용감 적고 상태 양호" },
-    { "item_id": "item_102", "title": "로지텍 MX 마스터 무선 마우스", "description": "구매한 지 1년, 상태 양호" },
-    { "item_id": "item_103", "title": "네파 등산 배낭 40L", "description": "몇 번 사용, 지퍼 살짝 마모" }
+    { "item_id": "item_101", "title": "다우니 섬유유연제 4L 새 제품 여분", "description": "대용량으로 구매했는데 2병이 생겨서 1병 교환합니다. 미개봉 새 제품" },
+    { "item_id": "item_102", "title": "질레트 퓨전 면도날 8입 중 여분 4개", "description": "새 제품 미개봉, 다른 브랜드로 바꾸면서 여분이 생겼어요" },
+    { "item_id": "item_103", "title": "동서 맥심 스틱커피 100개입 중 여분 30개", "description": "새 제품, 다 못 마실 것 같아 나눔합니다" }
   ],
-  "preference_text": "캠핑 용품 위주로 찾고 있어요",
-  "wishlist_titles": ["코베아 미니 버너"],
-  "recent_search_keywords": ["텐트", "캠핑 의자"],
+  "preference_text": "세제나 생필품 여분 있으면 좋아요",
+  "wishlist_titles": ["질레트 퓨전 면도날 새 제품 여분"],
+  "recent_search_keywords": ["섬유유연제", "생필품 나눔"],
   "requested_item_titles": [],
-  "completed_trade_titles": ["몽벨 거위털 침낭"]
+  "completed_trade_titles": ["다우니 섬유유연제 4L 새 제품 여분"]
 }
 ```
 
-**응답 예시**
-```json
-{ "results": ["item_101", "item_103"] }
+응답 예시
+
+```
+{ "results": ["item_101", "item_102"] }
 ```
 
 ## 4.6 `POST /api/chat/draft-opening-message`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
   "chat_room_id": "room_20260903_01",
   "requested_item": { "item_id": "item_456", "quantity": 1 },
@@ -823,33 +988,37 @@ images: mouse_front.jpg, mouse_back.jpg
 }
 ```
 
-**응답 예시**
-```json
-{ "draft_message": "안녕하세요! 텐트와 마우스 교환 문의드려요. 혹시 교환 가능하실까요?" }
+응답 예시
+
+```
+{ "draft_message": "안녕하세요! 섬유유연제랑 햇반 교환 문의드려요. 혹시 교환 가능하실까요?" }
 ```
 
 ## 4.7 `POST /api/chat/refine-message`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
   "chat_room_id": "room_20260903_01",
   "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요"
 }
 ```
 
-**응답 예시**
-```json
+응답 예시
+
+```
 { "refined_text": "말씀 주신 조건은 조금 어려울 것 같아요. 혹시 다른 물건으로 조율해볼 수 있을까요?" }
 ```
 
 ## 4.8 `POST /api/chat/simulate-negotiation`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
-  "opponent_item": { "title": "몽벨 거위털 침낭", "condition": "사용감 적음" },
-  "my_offered_items": [{ "title": "코베아 트레일마스터 4인용 텐트", "condition": "1회 사용" }],
+  "opponent_item": { "title": "다우니 섬유유연제 4L 새 제품 여분", "condition": "미개봉 새 제품" },
+  "my_offered_items": [{ "title": "햇반 210g 새 제품 4개 (24개입 세트 중 여분)", "condition": "미개봉 새 제품" }],
   "opponent_style_profile": {
     "tone": "친근하게",
     "conversationStart": "인사 후 본론",
@@ -860,24 +1029,26 @@ images: mouse_front.jpg, mouse_back.jpg
     "scheduleNegotiation": "여러 옵션 제시"
   },
   "conversation_history": [],
-  "user_message": "안녕하세요! 침낭 상태 괜찮으면 텐트랑 교환하고 싶어요."
+  "user_message": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요."
 }
 ```
 
-**응답 예시**
-```json
-{ "opponent_reply": "안녕하세요! 침낭은 몇 번 안 써서 상태 좋아요. 혹시 텐트는 몇 인용인가요?" }
+응답 예시
+
+```
+{ "opponent_reply": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" }
 ```
 
 ## 4.9 `POST /api/chat/simulation-feedback`
 
-**요청 예시**
-```json
+요청 예시
+
+```
 {
   "conversation_history": [
-    { "role": "user", "content": "안녕하세요! 침낭 상태 괜찮으면 텐트랑 교환하고 싶어요." },
-    { "role": "assistant", "content": "안녕하세요! 침낭은 몇 번 안 써서 상태 좋아요. 혹시 텐트는 몇 인용인가요?" },
-    { "role": "user", "content": "4인용이에요. 침낭 사이즈도 알 수 있을까요?" }
+    { "role": "user", "content": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요." },
+    { "role": "assistant", "content": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" },
+    { "role": "user", "content": "햇반 4개 드릴 수 있어요. 섬유유연제 용량은 어떻게 되나요?" }
   ],
   "opponent_style_profile": {
     "tone": "친근하게",
@@ -886,7 +1057,8 @@ images: mouse_front.jpg, mouse_back.jpg
 }
 ```
 
-**응답 예시**
-```json
-{ "feedback": "물건 상태를 먼저 물어본 점이 좋았어요. 다음번엔 교환 후 배송/직거래 방식까지 먼저 제안해보면 대화가 더 빨리 진전될 수 있어요." }
+응답 예시
+
+```
+{ "feedback": "필요한 개수와 조건을 구체적으로 제시한 점이 좋았어요. 다음번엔 교환 방식(직거래/택배)까지 먼저 제안해보면 대화가 더 빨리 진전될 수 있어요." }
 ```
