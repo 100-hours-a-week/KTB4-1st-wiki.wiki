@@ -6,6 +6,10 @@
 - [[AI 위키|AI-Wiki]]
 - [[클라우드 위키|Cloud-Wiki]]
 
+
+## 인공지능
+- [[AI 위키|AI-Wiki]]
+
 <details>
 <summary>애자일</summary>
 
