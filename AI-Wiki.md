@@ -669,8 +669,6 @@ AI 서버는 이미 필터링·조회가 끝난 데이터를 받아 "순위를 �
 
 # 4. API 요청 및 응답 예시
 
-구현한 API를 실제로 호출하고 결과를 확인한다.
-
 ## 4.1 `POST /api/vision/analyze-item`
 
 **요청 예시** (multipart/form-data — JSON 아님, 파일 2장 첨부)
