@@ -195,26 +195,26 @@ CloudFront는 최대 장점이 글로벌 캐싱인데, [바꾸까]는 국내 거
 
 
 * **Redis: 128MB**
-* 캐시 메모리 크기 10MB 내외 예상
-* BE의 Redis 활용 범위가 미정인 관계로 여유 있게 산정
+  * 캐시 메모리 크기 10MB 내외 예상
+  * BE의 Redis 활용 범위가 미정인 관계로 여유 있게 산정
 
 
 * **MySQL: 256MB**
-* BufferPool 축소, 최대 Connection 제한 등 설정으로 220MB 선에서 부팅 예상
+  * BufferPool 축소, 최대 Connection 제한 등 설정으로 220MB 선에서 부팅 예상
 
 
 * **MongoDB: 512MB**
-* WiredTiger 엔진의 내부 캐시 하한선이 216MB
-* 캐시 외에 엔진 바이너리와 스택, 연결 메모리가 추가되어 실제 약 500MB까지 점유
-* 강제로 축소할 수도 있지만, 리눅스 Swap 메모리 설정을 고려하는 등 OOM Kill을 방지하는 복잡도가 증가하기에 안정적으로 최소 512MB 확보
+  * WiredTiger 엔진의 내부 캐시 하한선이 216MB
+  * 캐시 외에 엔진 바이너리와 스택, 연결 메모리가 추가되어 실제 약 500MB까지 점유
+  * 강제로 축소할 수도 있지만, 리눅스 Swap 메모리 설정을 고려하는 등 OOM Kill을 방지하는 복잡도가 증가하기에 안정적으로 최소 512MB 확보
 
 
 * **FastAPI: 512MB**
-* 외부 API 호출 전용 서버이기 때문에 충분할 것으로 예상
+  * 외부 API 호출 전용 서버이기 때문에 충분할 것으로 예상
 
 
 * **SpringBoot: 1GB**
-* JVM 힙, metaspace, TreadPool 등 축소 시 충분할 것으로 예상
+  * JVM 힙, metaspace, TreadPool 등 축소 시 충분할 것으로 예상
 
 
 
