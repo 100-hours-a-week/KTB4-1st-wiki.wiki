@@ -85,9 +85,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 | --- | --- | --- |
 | 400 | 이미지 파일이 없음<br>지원하지 않는 파일 형식 | `{"error": "missing_image"}`<br>`{"error": "invalid_image_format"}` |
 | 413 | 이미지 파일 하나당 5mb 초과 | `{"error": "file_too_large"}` |
-| 422 | 검열된 이미지 (금지 품목) | `{"error": "prohibited_item", "message": "..."}` |
-| 422 | 검열된 이미지 (상품과 무관한 사진 포함) | `{"error": "unrelated_photo", "message": "..."}` |
-| 422 | 검열된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "multiple_items_mixed", "message": "..."}` |
+| 422 | 검열된 이미지 (금지 품목)<br>검열된 이미지 (상품과 무관한 사진 포함)<br>검열된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "prohibited_item", "message": "..."}`<br>`{"error": "unrelated_photo", "message": "..."}`<br>`{"error": "multiple_items_mixed", "message": "..."}` |
 | 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
 | 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
 
