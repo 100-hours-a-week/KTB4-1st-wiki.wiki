@@ -83,8 +83,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 이미지 파일이 없음 | `{"error": "missing_image"}` |
-| 400 | 지원하지 않는 파일 형식 | `{"error": "invalid_image_format"}` |
+| 400 | 이미지 파일이 없음<br>지원하지 않는 파일 형식 | `{"error": "missing_image"}`<br>`invalid_image_format` |
 | 413 | 이미지 파일 하나당 5mb 초과 | `{"error": "file_too_large"}` |
 | 422 | 검열된 이미지 (금지 품목) | `{"error": "prohibited_item", "message": "..."}` |
 | 422 | 검열된 이미지 (상품과 무관한 사진 포함) | `{"error": "unrelated_photo", "message": "..."}` |
