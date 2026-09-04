@@ -199,7 +199,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | title / content / valueTolerance / tradeSpeed 중 누락 | `invalid_input` |
+| 400 | title / content / valueTolerance / tradeSpeed 중 누락 | `{"error": "invalid_input"}` |
 | 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
@@ -253,7 +253,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 입력창에 아무 입력이 없음 | `invalid_input` |
+| 400 | 입력창에 아무 입력이 없음 | `{"error": "invalid_input"}` |
 | 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
@@ -317,8 +317,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | candidates가 비어있음 | `invalid_input` |
-| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
+| 400 | candidates가 비어있음 | `{"error": "invalid_input"}` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | {"error": "internal_error"} |
 ### 실패 시 처리 정책
 - Claude API 실패(500)는 기술적 오류이므로 fallback 없이 그대로 에러 처리.
 - candidates가 비어있는 400 호출은 정상 흐름에선 발생하지 않아야 하며, 방어적으로만 처리.
@@ -371,8 +371,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | chat_room_id / requested_item / offered_items 중 누락 | `invalid_input` |
-| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
+| 400 | chat_room_id / requested_item / offered_items 중 누락 | `{"error": "invalid_input"}` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | {"error": "internal_error"} |
 
 ### 실패 시 처리 정책
 - 500으로 실패해도 채팅방 개설 자체는 막지 않는다. 입력창을 빈 상태로 두고 사용자가 직접 작성하게 한다.
@@ -421,8 +421,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | original_text가 비어있음 또는 chat_room_id 없음 | `invalid_input` |
-| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
+| 400 | original_text가 비어있음 또는 chat_room_id 없음 | `{"error": "invalid_input"}` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | {"error": "internal_error"} |
 
 ### 실패 시 처리 정책
 - 500 실패 시 원본 텍스트를 입력창에 그대로 유지, 사용자가 원문 전송 또는 직접 수정 가능.
@@ -482,9 +482,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | user_message 비어있음 / opponent_item·my_offered_items·opponent_style_profile 중 누락 | `invalid_input` |
+| 400 | user_message 비어있음 / opponent_item·my_offered_items·opponent_style_profile 중 누락 | `{"error": "invalid_input"}` |
 | 409 | conversation_history가 20턴(40개 메시지) 초과 | `turn_limit_exceeded` |
-| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | {"error": "internal_error"} |
 
 ### 실패 시 처리 정책
 - 응답생성 실패 시 마지막 사용자 메시지는 대화 이력에 남기고 재시도 가능하게 한다.
@@ -536,8 +536,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | conversation_history가 빈 배열 | `invalid_input` |
-| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
+| 400 | conversation_history가 빈 배열 | {"error": "iput_error"} |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | {"error": "internal_error"} |
 
 ### 실패 시 처리 정책
 - 피드백 생성 실패 시 대화 이력만 소멸시키고 피드백 없이 종료한다.
