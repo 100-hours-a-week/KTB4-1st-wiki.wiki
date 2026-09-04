@@ -177,7 +177,7 @@
   - 컨테이너는 종료 시 내부 데이터가 소멸된다. 관리형 서비스를 사용하면 추가 비용이 발생된다.(RDS 월 $21)
   - [결론] 비용 절감을 위해 PostgreSQL과 Redis를 각각 컨테이너로 직접 띄우되, 인스턴스의 디스크(EBS)와 볼륨을 연결해 데이터 영속성을 보장한다.
 
-## 2) 다중 컨테이너를 어떻게 관리할 것인가: Docker Compose
+## 2) 다중 컨테이너 관리
 
 > 여러 컨테이너를 선언적으로 일괄 제어하고 환경 설정 실수를 방지하기 위해 Docker Compose를 사용한다.
 
@@ -189,11 +189,11 @@
 - AWS EC2 한 대에 각 서비스 컴포넌트를 컨테이너화하여 Docker Compose로 배포
 ```
 
-## 1) 사용자가 내 서버에 어떻게 접근하는가?: 네트워크 및 보안
+## 1) 네트워크 및 보안
 
 ### (1) VPC와 서브넷
 
-
+> 우리 서비스는 하나의 인스턴스로 배포하므로 AWS의 기본 VPC와 서브넷을 사용한다.
 
 ### (2) 접근 경로 제어: 보안 그룹 인바운드 최소화
 
@@ -204,38 +204,201 @@ Inbound
 - 22 TCP (SSH) 개발IP: 회사 인프라 팀의 IP에서만 접근하도록 설정한다.
 ```
 
-### (3) 인프라 접근 권한 통제: IAM 역할 분리
+### (3) 인프라 접근 권한 통제
 
+우리 팀의 인프라 담당은 tobby와 janna 2인이다.
 
+aws root 계정이 탈취되는 경우, 비싼 EC2 등을 생성/사용하여 인프라 비용이 과도하게 지출될 수 있다.
 
-## 2) 웹 접속(HTTPS)과 트래픽 라우팅을 어떻게 처리할 것인가?
+따라서 root 계정이 탈취되지 않도록 하고, root 계정에 인프라 담당자가 접근하지 않도록 인프라 담당자 각자의 개별 IAM User를 생성하고 'Infra-Admin' IAM 그룹으로 묶어 제한된 권한만을 부여해 사용하도록 한다.
 
+```
+AWS Account
+│
+├─ Root
+│   └─ 일반적으로 작업에 사용하지 않는다
+│
+├─ IAM Group: Infra-Admin
+│   ├─ tobby
+│   └─ janna
+│
+└─ IAM Users
+    ├─ tobby
+    └─ janna
+```
 
+아래는 'Infra-Admin' IAM 그룹 설정에 필요한 내용이다.
 
-### (1) 접속 주소 고정: 탄력적 IP(Elastic IP)와 도메인
+- MFA가 없으면 모든 요청을 거부[(MFA 등록 제외)](https://docs.aws.amazon.com/ko_kr/IAM/latest/UserGuide/reference_policies_examples_iam_mfa-selfmanage.html)
+- 권한 상승(IAM 수정) 불가
+- 허용된 서비스에만 접근 가능하고, 허용된 리소스만 생성할 수 있음
+	- ec2(t3), S3, CloudFront, CloudWatch, Billing(현재 비용 읽기만 허용)
+
+위의 설정을 적용한 JSON 정책
+
+```JSON
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowListActions",
+      "Effect": "Allow",
+      "Action": [
+        "iam:ListUsers",
+        "iam:ListVirtualMFADevices"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AllowUserToCreateVirtualMFADevice",
+      "Effect": "Allow",
+      "Action": "iam:CreateVirtualMFADevice",
+      "Resource": "arn:aws:iam::*:mfa/${aws:username}"
+    },
+    {
+      "Sid": "AllowUserToManageTheirOwnMFA",
+      "Effect": "Allow",
+      "Action": [
+        "iam:EnableMFADevice",
+        "iam:GetMFADevice",
+        "iam:ListMFADevices",
+        "iam:ResyncMFADevice"
+      ],
+      "Resource": "arn:aws:iam::*:user/${aws:username}"
+    },
+    {
+      "Sid": "AllowUserToDeactivateTheirOwnMFAOnlyWhenUsingMFA",
+      "Effect": "Allow",
+      "Action": "iam:DeactivateMFADevice",
+      "Resource": "arn:aws:iam::*:user/${aws:username}",
+      "Condition": {
+        "Bool": { "aws:MultiFactorAuthPresent": "true" }
+      }
+    },
+    {
+      "Sid": "BlockMostAccessUnlessSignedInWithMFA",
+      "Effect": "Deny",
+      "NotAction": [
+        "iam:CreateVirtualMFADevice",
+        "iam:EnableMFADevice",
+        "iam:ListMFADevices",
+        "iam:ListUsers",
+        "iam:ListVirtualMFADevices",
+        "iam:ResyncMFADevice",
+        "iam:ChangePassword",
+		"iam:GetUser"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "BoolIfExists": { "aws:MultiFactorAuthPresent": "false" }
+      }
+    },
+    {
+      "Sid": "DenyIAMPrivilegeEscalation",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreateUser",
+        "iam:CreateRole",
+        "iam:CreateAccessKey",
+        "iam:CreateLoginProfile",
+        "iam:UpdateLoginProfile",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:AttachUserPolicy",
+        "iam:AttachGroupPolicy",
+        "iam:AttachRolePolicy",
+        "iam:PutUserPolicy",
+        "iam:PutGroupPolicy",
+        "iam:PutRolePolicy",
+        "iam:CreatePolicy",
+        "iam:CreatePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:AddUserToGroup",
+        "iam:PassRole"
+      ],
+      "Resource": "*"
+    },
+
+    {
+      "Sid": "DenyExpensiveEC2Instances",
+      "Effect": "Deny",
+      "Action": [
+		"ec2:RunInstances",
+		"ec2:ModifyInstanceAttribute"
+	  ],
+      "Resource": "arn:aws:ec2:*:*:instance/*",
+      "Condition": {
+        "StringNotLike": { "ec2:InstanceType": "t3.*" }
+      }
+    },
+    {
+      "Sid": "AllowEC2",
+      "Effect": "Allow",
+      "Action": "ec2:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AllowS3",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AllowCloudFront",
+      "Effect": "Allow",
+      "Action": "cloudfront:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AllowCloudWatch",
+      "Effect": "Allow",
+      "Action": "cloudwatch:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AllowBillingReadOnly",
+      "Effect": "Allow",
+      "Action": [
+        "ce:Get*",
+        "ce:Describe*",
+        "billing:Get*",
+        "billing:List*",
+        "budgets:ViewBudget",
+        "budgets:DescribeBudget"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+## 2) 웹 접속(HTTPS)과 트래픽 라우팅
+
+### (1) 접속 주소 고정
+
+> 사용자가 우리 서비스를 기억하기 쉬운 고정된 주소로 들어와야 하므로, 도메인을 구매하여 고정 IP(Elastic IP)에 연결한다.
+
+- 사용자는 IP주소가 아닌 기억하기 쉬운 도메인 주소로 접근할 수 있어야 한다.
+- 도메인 주소를 EC2 IP 주소에 연결할 때, EC2 재시작 시 IP 변경 문제를 해결하기 위해 고정 IP(Elastic IP)를 사용한다.
 
 ### (2) HTTPS
 
 ### (3) 단일 진입점 트래픽 흐름
 
+
+
 ## 3) EC2에서 애플리케이션을 어떻게 안정적으로 운영할 것인가?
 
 ### (1) DB 데이터 영속성 보존: EBS
-
 
 ### (2) 사용자 물품 사진 저장: S3
 
 ### (3) 컨테이너 이미지 저장: Docker Hub, ECR, GHCR
 
-
 ### (4) 메트릭 기반 장애 인지: CloudWatch
 
-
-## 4) 실제로 어떻게 배포되는가?: 배포 절차
+## 4) 배포 절차
 
 ### (1) 배포 시나리오
-
-
 
 # 5. 1차 배포 구조의 한계
 
