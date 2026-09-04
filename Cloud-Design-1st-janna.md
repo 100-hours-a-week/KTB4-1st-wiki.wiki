@@ -222,8 +222,7 @@ CloudFront는 최대 장점이 글로벌 캐싱인데, [바꾸까]는 국내 거
 
 ## 인스턴스 비용 산정
 
-* [https://calculator.aws/#/addService](https://calculator.aws/#/addService)
-* AWS Pricing Calculator: calculator.aws
+* [AWS Pricing Calculator: calculator.aws](https://calculator.aws/#/addService)
 
 각 컨테이너의 최소 메모리의 합은 약 2.5GB이고, OS 커널과 Docker 데몬 오버헤드를 고려하면 3GB가 조금 안 될 거 같다.
 
