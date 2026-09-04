@@ -83,10 +83,10 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 이미지 파일이 없음<br>지원하지 않는 파일 형식 | `{"error": "missing_image"}`<br>`{"error": "invalid_image_format"}` |
+| 400 | 이미지 파일이 없거나 지원하지 않는 형식 | `{"error": "invalid_input"}` |
 | 413 | 이미지 파일 하나당 5mb 초과 | `{"error": "file_too_large"}` |
-| 422 | 검열된 이미지 (금지 품목)<br>검열된 이미지 (상품과 무관한 사진 포함)<br>검열된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "prohibited_item", "message": "..."}`<br>`{"error": "unrelated_photo", "message": "..."}`<br>`{"error": "multiple_items_mixed", "message": "..."}` |
-| 500 | Claude API 요청 한도 초과 (429)<br>Claude API 응답 지연 (timeout) | `{"error": "claude_rate_limited"}`<br>`{"error": "claude_timeout"}` |
+| 422 | 검열된 실패 (금지 품목 / 상품과 무관한 사진 / 서로 다른 물건 혼합 등) | `{"error": "content_rejected"}` |
+| 500 | Claude API 오류 (요청 한도 초과, 응답 지연 등) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
 - 요청이 실패하면(500 등) 검열 결과를 알 수 없으므로 등록을 진행할 수 없다. 재업로드/재시도를 안내한다.
@@ -125,17 +125,9 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 제목이 없음 | `{"error": "missing_title"}` |
-| 400 | 내용이 없음 | `{"error": "missing_content"}` |
-| 422 | 욕설·비속어·혐오 표현 | `{"error": "offensive_language"}` |
-| 422 | 금지 품목 언급 | `{"error": "prohibited_item"}` |
-| 422 | 사기성 문구 | `{"error": "fraud_language"}` |
-| 422 | 개인 연락처 노출 | `{"error": "personal_contact"}` |
-| 422 | 광고성 스팸 | `{"error": "spam_content"}` |
-| 422 | 서로 다른 물건 여러 개가 하나의 게시물에 섞임 | `{"error": "multiple_items_mixed"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
+| 400 | 제목 또는 내용 누락 | `{"error": "invalid_input"}` |
+| 422 | 검열 실패 (욕설•혐오, 금지 품목, 사기성 문구, 개인 연락처, 스팸, 물건 혼합 등) | `{"error": "content_rejected"}` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
 - 요청 실패 시(500 등) 등록을 진행할 수 없다. 재시도를 안내한다.
@@ -207,13 +199,8 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 제목(title) 누락 | `{"error": "missing_title"}` |
-| 400 | 상세 설명(content) 누락 | `{"error": "missing_content"}` |
-| 400 | 가치 허용 범위(valueTolerance) 누락 | `{"error": "missing_value_tolerance"}` |
-| 400 | 거래 속도 선호도(tradeSpeed) 누락 | `{"error": "missing_trade_speed"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
+| 400 | title / content / valueTolerance / tradeSpeed 중 누락 | `invalid_input` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
 - 기능2 통과 직후 동기로 호출된다. 실패 시(500) 가치 데이터를 알 수 없으므로 등록을 차단하고 재시도를 안내한다.
@@ -266,10 +253,8 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 입력창에 아무 입력이 없음 | `{"error": "empty_message", "message": "메시지를 입력해주세요"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
+| 400 | 입력창에 아무 입력이 없음 | `invalid_input` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
 - 실패 시(500) 채팅창에 오류 메시지와 재전송 버튼 표시. 다른 화면에 영향 없음.
@@ -332,11 +317,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | candidates가 비어있음 | `{"error": "missing_candidates"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
-
+| 400 | candidates가 비어있음 | `invalid_input` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 ### 실패 시 처리 정책
 - Claude API 실패(500)는 기술적 오류이므로 fallback 없이 그대로 에러 처리.
 - candidates가 비어있는 400 호출은 정상 흐름에선 발생하지 않아야 하며, 방어적으로만 처리.
@@ -389,12 +371,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | chat_room_id가 없음 | `{"error": "missing_chat_room_id"}` |
-| 400 | requested_item이 없거나 item_id/quantity 누락 | `{"error": "missing_requested_item"}` |
-| 400 | offered_items가 없거나 빈 배열 | `{"error": "missing_offered_items"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
+| 400 | chat_room_id / requested_item / offered_items 중 누락 | `invalid_input` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
 - 500으로 실패해도 채팅방 개설 자체는 막지 않는다. 입력창을 빈 상태로 두고 사용자가 직접 작성하게 한다.
@@ -443,11 +421,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | `original_text`가 빈 문자열이거나 공백만 있음 | `{"error": "empty_text", "message": "다듬을 메시지를 먼저 입력해주세요."}` |
-| 400 | `chat_room_id`가 없음 | `{"error": "missing_chat_room_id"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
+| 400 | original_text가 비어있음 또는 chat_room_id 없음 | `invalid_input` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
 - 500 실패 시 원본 텍스트를 입력창에 그대로 유지, 사용자가 원문 전송 또는 직접 수정 가능.
@@ -507,14 +482,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | `user_message`가 빈 문자열이거나 공백만 있음 | `{"error": "empty_text", "message": "메시지를 먼저 입력해주세요."}` |
-| 400 | `conversation_history`가 20턴(40개 메시지)을 초과 | `{"error": "turn_limit_exceeded", "message": "연습 대화가 너무 길어졌어요. 실제 채팅으로 넘어가보세요."}` |
-| 400 | 상대방 아이템 정보(`opponent_item`) 누락 | `{"error": "missing_opponent_item"}` |
-| 400 | 내가 제안한 아이템 목록(`my_offered_items`)이 없거나 빈 배열 | `{"error": "missing_my_offered_items"}` |
-| 400 | 상대방 협상 스타일 프로필(`opponent_style_profile`)이 없음 | `{"error": "missing_opponent_style_profile"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 400 | user_message 비어있음 / opponent_item·my_offered_items·opponent_style_profile 중 누락 | `invalid_input` |
+| 409 | conversation_history가 20턴(40개 메시지) 초과 | `turn_limit_exceeded` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
 - 응답생성 실패 시 마지막 사용자 메시지는 대화 이력에 남기고 재시도 가능하게 한다.
@@ -566,10 +536,8 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | `conversation_history`가 빈 배열인 상태로 피드백 요청 | `{"error": "empty_history", "message": "대화 내용이 없어 피드백을 생성할 수 없어요."}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
+| 400 | conversation_history가 빈 배열 | `invalid_input` |
+| 500 | Claude API 오류(요청 한도 초과, 응답 지연, 파싱 실패 등) | `internal_error` |
 
 ### 실패 시 처리 정책
 - 피드백 생성 실패 시 대화 이력만 소멸시키고 피드백 없이 종료한다.
