@@ -161,15 +161,11 @@
 ### 이때 어떤 문제가 발생할 수 있을까?
 
 * **리눅스 커널의 OOM Killer가 FastAPI 또는 SpringBoot에서 메모리 누수가 발생했는데, 메모리를 많이 쓰고 있던 MySQL을 종료**
-* 모든 요소를 컨테이너화하여 독립적으로 메모리를 사용하도록 제한하고 최대 사용 한도 지정
-
-
+  * 모든 요소를 컨테이너화하여 독립적으로 메모리를 사용하도록 제한하고 최대 사용 한도 지정
 * **CPU 경합이 발생하여 컨테이너 간 Context Switching 오버헤드로 인해 전체 서비스 지연**
-* 1차 배포 타겟은 한정적이라 발생 확률이 낮고, 기획 특성 상 수초 이내의 일시적 지연은 허용 가능
-
-
+  * 1차 배포 타겟은 한정적이라 발생 확률이 낮고, 기획 특성 상 수초 이내의 일시적 지연은 허용 가능
 * **모든 구성 요소의 로그가 쌓여 디스크 용량이 고갈되고, DB 쓰기 작업 중단으로 전체 시스템 중단**
-* S3, CloudWatch 등 외부 로그 저장소 활용
+  * S3, CloudWatch 등 외부 로그 저장소 활용
 
 
 
@@ -177,8 +173,8 @@
 
 ## 각 컨테이너에 요구되는 최소 메모리
 
-DAU가 30이기에 일반적인 운영 환경 기준이 아닌, 기본 구동이 가능한 수준으로 비용 최적화
-=> 메모리 관련 설정값(JVM 힙, 최대 Connection 등) 튜닝 필요
+DAU가 30이기에 일반적인 운영 환경 기준이 아닌, 기본 구동이 가능한 수준으로 비용 최적화<br>
+=> 메모리 관련 설정값(JVM 힙, 최대 Connection 등) 튜닝 필요<br>
 => FE, BE, AI 개발 결과물에 따라 조정이 필요할 수 있다.
 * **Nginx: 50MB**
   * 워커 프로세스 1개 메모리 10MB 내외 예상
@@ -224,7 +220,7 @@ Swap 설정 없이 넉넉히 운영하려면 4GiB RAM을 사용한다.
 
 * `t4g.medium`, `t3a.medium`, `t3.medium`
 
-가장 대표적인 차이는 제조사(AWS, AMD, Intel)이고, 굳이 x86 프로세서를 고수하며 비용을 더 지불할 이유가 없다.
+가장 대표적인 차이는 제조사(AWS, AMD, Intel)이고, 굳이 x86 프로세서를 고수하며 비용을 더 지불할 이유가 없다.<br>
 => t4g.small 또는 t4g.medium 선택
 
 | 유형 | small 가격(서울 리전)/월 | medium 가격(서울 리전)/월 | 특징 |
@@ -256,6 +252,223 @@ small과 medium을 현재 상황에서 명확히 결정하기에는 개발 팀�
 ---
 
 # Docker Compose 기반 배포 구조
-1대의 EC2 인스턴스에 여러 컨테이너를 다룰 때는 Docker Compose를 활용하면 선언적으로 배포/운영할 수 있다.
-
+1대의 EC2 인스턴스에 여러 컨테이너를 다룰 때는 Docker Compose를 활용하면 선언적으로 배포/운영할 수 있다.<br>
 => 구성 요소들의 전반적인 배포 환경을 한 개의 파일에서 확인할 수 있고, 일관적으로 배포할 수 있다.
+<details>
+<summary> EBS 마운트 디렉터리 생성 </summary>
+<div markdown="1">
+
+EBS 마운트 경로 아래 디렉터리 생성
+```
+sudo mkdir -p /data/mysql /data/mongodb /data/nginx/conf.d /data/nginx/certbot /data/frontend
+```
+컨테이너 내부 UID에 맞춘 권한 설정
+```
+sudo chown -R 999:999 /data/mysql
+sudo chown -R 999:999 /data/mongodb
+sudo chmod 755 /data/frontend
+```
+</div>
+</details>
+
+<details>
+<summary> docker-compose.yml </summary>
+<div markdown="2">
+
+```
+services:
+  # 메인 DB
+  mysql:
+    image: mysql:8.4
+    container_name: mysql
+    restart: unless-stopped
+    # dirty page 디스크 플러시를 위한 대기 시간 확보
+    stop_grace_period: 1m
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: Asia/Seoul
+    # 256MB 환경 구동을 위한 메모리 다이어트 옵션 전달
+    command:
+      - --innodb-buffer-pool-size=128M
+      - --performance-schema=OFF
+      - --max-connections=30
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - /data/mysql:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          memory: 384M # 256MB 목표이나 구동 시 버퍼 고려해 384MB 하드 리밋
+    healthcheck:
+      # 포트 오픈 여부가 아닌 실제 쿼리 응답 여부 검증
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: &default-logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - backend-net
+
+  # 채팅 DB
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      TZ: Asia/Seoul
+    # WiredTiger 캐시를 256MB로 명시적 제한하여 OOM Crash 방지
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - /data/mongodb:/data/db
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --eval 'db.adminCommand(\"ping\")' --quiet"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+    networks:
+      - backend-net
+
+  # 세션 관리 및 응답 캐싱
+  redis:
+    image: redis:7.2-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 96mb
+      --maxmemory-policy allkeys-lru
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging: *default-logging
+    networks:
+      - backend-net
+
+  # AI 중계 서버
+  fastapi:
+    image: ${FASTAPI_IMAGE} # GitHub Actions에서 빌드/푸시한 이미지 태그
+    container_name: fastapi
+    restart: unless-stopped
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - CLAUDE_API_KEY=${CLAUDE_API_KEY}
+      - TZ=Asia/Seoul
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
+    networks:
+      - backend-net
+
+  # 핵심 비즈니스 로직 API 서버
+  springboot:
+    image: ${SPRINGBOOT_IMAGE}
+    container_name: springboot
+    restart: unless-stopped
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_PASSWORD}
+      - SPRING_DATA_MONGODB_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/${MONGO_DATABASE}?authSource=admin
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      - FASTAPI_BASE_URL=http://fastapi:8000
+      - TZ=Asia/Seoul
+      # JVM 힙 메모리를 512MB로 제한하고 GC 오버헤드를 줄이기 위한 옵션
+      - JAVA_OPTS=-Xms256m -Xmx512m -XX:MaxMetaspaceSize=192m
+    depends_on:
+      mysql:
+        condition: service_healthy # MySQL 핑 응답 확인 후 구동 시작
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      fastapi:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s # Spring Boot JVM 부팅 시간을 감안한 유예시간
+    logging: *default-logging
+    networks:
+      - backend-net
+      - frontend-net
+
+  # Reverse Proxy & Static Web Server
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /data/nginx/conf.d:/etc/nginx/conf.d:ro
+      - /data/nginx/certbot:/etc/letsencrypt:ro
+      - /data/frontend:/usr/share/nginx/html:ro # React 빌드 산출물 마운트
+    depends_on:
+      springboot:
+        condition: service_healthy # 백엔드 기동 완료 후 라우팅 오픈
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging: *default-logging
+    networks:
+      - frontend-net
+
+# 네트워크 분리: DB/캐시는 외부에 노출되지 않도록 완전 격리
+networks:
+  backend-net:
+    driver: bridge
+  frontend-net:
+    driver: bridge
+```
+</div>
+</details>
