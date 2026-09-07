@@ -7,9 +7,16 @@
 | Claude API (sonnet) | 1, 3, 4, 5 | 이미지 분석, 웹검색 기반 시세조사, RAG 응답, 후보 랭킹(순위 계산 자체는 로컬 임베딩) |
 | Claude API (haiku) | 2 (3단계) | 텍스트검증 캐스케이드의 최종 판단(사기성 문구·물건 혼재) |
 | Claude `web_search` 도구 | 3 | 실시간 쇼핑몰 시세 검색 |
-| `dragonkue/multilingual-e5-small-ko-v2` (로컬 임베딩) | 4, 5 | 정책 문서 검색(RAG), 물건 검색 랭킹 — 외부 API 아님, AI 서버 내부 CPU 추론 |
 | Claude API(haiku, v1·v2) → vLLM via Modal(v3) | 6 | 채팅다듬기 — v3에서 self-hosting 전환 |
 
+> 아래 "로컬 모델"은 네트워크 호출이 없는 AI 서버 내부 추론이라 이 표(외부 연동)에서 제외했다.
+
+### 참고 — 로컬 모델 (외부 연동 아님)
+
+| 모델 | 적용 기능 | 비고 |
+|---|---|---|
+| `dragonkue/multilingual-e5-small-ko-v2` (임베딩) | 4, 5 | 정책 문서 검색(RAG), 물건 검색 랭킹 — CPU 추론 |
+| `kor_unsmile` (경량 분류기) | 2 (2단계) | 욕설/혐오 판정 — CPU 추론 |
 ---
 
 ## 2. MCP 도입 여부
