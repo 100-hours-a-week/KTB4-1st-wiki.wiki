@@ -150,4 +150,4 @@
 
 ## 유저 플로우차트
 
-<img width="2048" height="950" alt="Agi1e_UserFlowChart" src="https://github.com/user-attachments/assets/62c02642-0f40-4537-8a5b-61c8526214b8" />
+<img width="800" height="600" alt="Agi1e_UserFlowChart" src="https://github.com/user-attachments/assets/62c02642-0f40-4537-8a5b-61c8526214b8" />
