@@ -2,7 +2,6 @@
 
 바꾸까 서비스의 AI 서버(FastAPI)가 제공하는 API 명세입니다.
 
-> 공통 사항: 인증은 Backend ↔ AI Server 간 내부 서비스 API 키 인증만 다룹니다. 최종 사용자 인증(세션/토큰), 리소스 소유권 검증(채팅방 참여자 여부 등)은 Backend가 AI 서버 호출 이전에 이미 완료합니다. AI 서버는 요청이 Backend로부터 온 것만 신뢰하며, 최종 사용자를 직접 식별하거나 권한을 판단하지 않습니다.
 
 ## 목차
 
@@ -26,10 +25,7 @@
 | 기능5 | POST | `/api/search/rank-candidates` | 취향 신호 기반 후보 물건 순위 매김 |
 | 기능6 | POST | `/api/chat/draft-opening-message` | 첫 메시지 초안 생성 |
 | 기능7 | POST | `/api/chat/refine-message` | 채팅 메시지 톤 다듬기 |
-| 기능8 | POST | `/api/chat/simulate-negotiation` | AI협상 시뮬레이션 응답 생성 |
-| 기능8 | POST | `/api/chat/simulation-feedback` | AI협상 시뮬레이션 피드백 생성 |
 
-> 참고: `/api/v1/ai/products/smart-search`(Frontend → Backend)는 Spring이 담당하는 엔드포인트로, 인증·모임 소속 확인·가격 필터링·취향 신호 DB 조회를 처리한 뒤 `/api/search/rank-candidates`를 호출한다. 본 문서(AI 서버) 범위 밖이라 위 표에는 포함하지 않았다.
 
 ---
 
@@ -114,7 +110,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 ```
 {
-  "title": "햇반 210g 새 제품 4개 교환해요",
+  "title": "햇반 210g 작은공기",
   "content": "24개입 세트로 구매했는데 다 못 먹을 것 같아서 4개만 교환하려고요. 미개봉 새 제품이고 유통기한은 2027년 6월까지예요."
 }
 ```
@@ -166,7 +162,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 ```
 {
-  "title": "햇반 210g 새 제품 4개 교환해요",
+  "title": "햇반 210g 작은공기",
   "content": "24개입 세트로 구매했는데 다 못 먹을 것 같아서 4개만 교환하려고요. 미개봉 새 제품이에요.",
   "valueTolerance": 0.6,
   "tradeSpeed": 0.4
@@ -423,8 +419,25 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 ```
 {
-  "chat_room_id": "room_20260903_01",
-  "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요"
+  "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요",
+  "my_profile": {
+    "tone": "정중하게",
+    "conversation_start": "인사 후 본론",
+    "explanation_style": "적당히 설명",
+    "proposal_style": "먼저 제안",
+    "condition_flexibility": "적당히 조율",
+    "opinion_expression": "분명하게",
+    "schedule_coordination": "먼저 시간 제안"
+  },
+  "opponent_profile": {
+    "tone": "친근하게",
+    "conversation_start": "가볍게 대화부터",
+    "explanation_style": "자세히 설명",
+    "proposal_style": "상대 의견 먼저",
+    "condition_flexibility": "유연하게 조율",
+    "opinion_expression": "부드럽게",
+    "schedule_coordination": "상대 시간에 맞춤"
+  }
 }
 ```
 
@@ -457,126 +470,6 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 - 500 실패 시 원본 텍스트를 입력창에 그대로 유지, 사용자가 원문 전송 또는 직접 수정 가능.
 - "ㅇㅇ", "네" 같은 짧은 캐주얼 표현은 에러 처리하지 않고 존댓말 톤으로만 살짝 다듬어 반환될 수 있음.
 - 참여자 검증은 Backend가 미리 끝내므로, 이 API는 소유권을 재확인하지 않는다.
-
----
-
-## 2.8 `POST /api/chat/simulate-negotiation`
-
-### 기능
-상대방(B) 페르소나로 매 턴 응답 메시지를 생성한다.
-
-### Request
-
-| 필드 | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `opponent_item` | object | O | 상대(B) 물건 정보 (화폐 언급 없이) |
-| `my_offered_items` | array | O | 내가 제안한 물건(들) 정보 |
-| `opponent_style_profile` | object | O | 상대(B) 프로필 7개 항목 전체 |
-| `my_style_profile` | object | X | 참고용, 없어도 진행 가능 |
-| `conversation_history` | array | O (최초 턴은 빈 배열) | 지금까지의 대화 전체 |
-| `user_message` | string | O (공백 불가) | 이번 턴 사용자 입력 |
-
-요청 예시
-
-```
-{
-  "opponent_item": { "title": "다우니 섬유유연제 4L 새 제품 여분", "condition": "미개봉 새 제품" },
-  "my_offered_items": [{ "title": "햇반 210g 새 제품 4개 (24개입 세트 중 여분)", "condition": "미개봉 새 제품" }],
-  "opponent_style_profile": {
-    "tone": "친근하게",
-    "conversationStart": "인사 후 본론",
-    "explanationStyle": "적당히 설명",
-    "opinionExpression": "자연스럽게",
-    "proposalStyle": "상황 설명 후 제안",
-    "conditionNegotiation": "적당히 조율",
-    "scheduleNegotiation": "여러 옵션 제시"
-  },
-  "conversation_history": [],
-  "user_message": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요."
-}
-```
-
-### Response
-
-응답 예시
-
-```
-{ "opponent_reply": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" }
-```
-
-### 내부 처리
-`claude-haiku-5`. 상대(B) 프로필 7항목(말투/의견표현/설명스타일/제안방식/조건조율/일정조율 등)을 반영해 페르소나를 일관되게 연기하도록 지시. 가격·금액 언급 금지, 사적 정보 비노출.
-
-### 에러 케이스
-
-| 상태 코드 | 상황 | 응답 예시 |
-| --- | --- | --- |
-| 400 | `user_message`가 빈 문자열이거나 공백만 있음 | `{"error": "empty_text", "message": "메시지를 먼저 입력해주세요."}` |
-| 400 | `conversation_history`가 20턴(40개 메시지)을 초과 | `{"error": "turn_limit_exceeded", "message": "연습 대화가 너무 길어졌어요. 실제 채팅으로 넘어가보세요."}` |
-| 400 | 상대방 아이템 정보(`opponent_item`) 누락 | `{"error": "missing_opponent_item"}` |
-| 400 | 내가 제안한 아이템 목록(`my_offered_items`)이 없거나 빈 배열 | `{"error": "missing_my_offered_items"}` |
-| 400 | 상대방 협상 스타일 프로필(`opponent_style_profile`)이 없음 | `{"error": "missing_opponent_style_profile"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-
-### 실패 시 처리 정책
-- 응답생성 실패 시 마지막 사용자 메시지는 대화 이력에 남기고 재시도 가능하게 한다.
-- 턴 수 제한은 이중 방어 — Frontend가 먼저 20턴에서 멈추도록 안내하지만, Backend도 최종적으로 검증해 거부한다.
-- "사적 정보 비노출" 규칙은 최선의 가드레일이며, 의도적 유도 질문까지 100% 차단을 보장하지는 않는다.
-
----
-
-## 2.9 `POST /api/chat/simulation-feedback`
-
-### 기능
-시뮬레이션 이탈 시 대화 전체를 바탕으로 코칭 피드백을 생성한다.
-
-### Request
-
-| 필드 | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `conversation_history` | array | O | 전체 대화 흐름 (빈 배열이면 에러) |
-| `opponent_style_profile` | object | X | 어떤 성향의 상대와 연습했는지 맥락 제공 |
-
-요청 예시
-
-```
-{
-  "conversation_history": [
-    { "role": "user", "content": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요." },
-    { "role": "assistant", "content": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" },
-    { "role": "user", "content": "햇반 4개 드릴 수 있어요. 섬유유연제 용량은 어떻게 되나요?" }
-  ],
-  "opponent_style_profile": {
-    "tone": "친근하게",
-    "conversationStart": "인사 후 본론"
-  }
-}
-```
-
-### Response
-
-응답 예시
-
-```
-{ "feedback": "필요한 개수와 조건을 구체적으로 제시한 점이 좋았어요. 다음번엔 교환 방식(직거래/택배)까지 먼저 제안해보면 대화가 더 빨리 진전될 수 있어요." }
-```
-
-### 내부 처리
-`claude-haiku-5`. 대화 전체를 보고 개선점 위주로 1~2문장 코칭 피드백을 생성하도록 지시. 대화가 너무 짧으면(1~2턴) 그 사실을 알리고 일반적인 협상 팁으로 대체.
-
-### 에러 케이스
-
-| 상태 코드 | 상황 | 응답 예시 |
-| --- | --- | --- |
-| 400 | `conversation_history`가 빈 배열인 상태로 피드백 요청 | `{"error": "empty_history", "message": "대화 내용이 없어 피드백을 생성할 수 없어요."}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "요청을 처리하는 중 오류가 발생했습니다."}` |
-
-### 실패 시 처리 정책
-- 피드백 생성 실패 시 대화 이력만 소멸시키고 피드백 없이 종료한다.
 
 ---
 
@@ -784,32 +677,6 @@ AI 서버는 이미 필터링·조회가 끝난 데이터를 받아 "순위를 �
 ```
 [적용하기]는 입력창 텍스트 교체 동작일 뿐, 메시지 전송과는 분리된 별개의 사용자 행동이다.
 
-## 3.8~3.9 `/api/chat/simulate-negotiation`, `/api/chat/simulation-feedback`
-
-```
-[Frontend] "연습해보시겠어요?" [예] 선택
-      │  상대(B) 물건정보 + 내 물건정보 + 양측 프로필 조회
-      ▼
-사용자 메시지 작성 (매 턴 직접 입력)
-      │
-      ▼
-[Backend] 본인 인증 확인 (DB 조회 없이 그대로 전달, 서버 무상태)
-      ▼
-[AI Server] → [Claude] 상대방(B) 페르소나로 응답 생성 (simulate-negotiation)
-      │
-      ▼
-[Frontend] 대화 이력에 추가, 화면 표시 (최대 20턴)
-      │
-      ▼
-뒤로가기(이탈) 시
-      ▼
-[Backend] 본인 인증 확인 → [AI Server] → [Claude] 피드백 생성 (simulation-feedback)
-      │
-      ▼
-[Frontend] 피드백 표시 → 대화 이력 완전 소멸 (DB 미저장)
-```
-두 엔드포인트 모두 Backend를 거치지만 Backend는 DB에 아무것도 쓰지 않고 Frontend가 보낸 값을 그대로 AI 서버에 전달한다.
-
 ---
 
 # 4. API 호출 테스트
@@ -1011,54 +878,3 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 { "refined_text": "말씀 주신 조건은 조금 어려울 것 같아요. 혹시 다른 물건으로 조율해볼 수 있을까요?" }
 ```
 
-## 4.8 `POST /api/chat/simulate-negotiation`
-
-요청 예시
-
-```
-{
-  "opponent_item": { "title": "다우니 섬유유연제 4L 새 제품 여분", "condition": "미개봉 새 제품" },
-  "my_offered_items": [{ "title": "햇반 210g 새 제품 4개 (24개입 세트 중 여분)", "condition": "미개봉 새 제품" }],
-  "opponent_style_profile": {
-    "tone": "친근하게",
-    "conversationStart": "인사 후 본론",
-    "explanationStyle": "적당히 설명",
-    "opinionExpression": "자연스럽게",
-    "proposalStyle": "상황 설명 후 제안",
-    "conditionNegotiation": "적당히 조율",
-    "scheduleNegotiation": "여러 옵션 제시"
-  },
-  "conversation_history": [],
-  "user_message": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요."
-}
-```
-
-응답 예시
-
-```
-{ "opponent_reply": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" }
-```
-
-## 4.9 `POST /api/chat/simulation-feedback`
-
-요청 예시
-
-```
-{
-  "conversation_history": [
-    { "role": "user", "content": "안녕하세요! 섬유유연제 여분 있으면 햇반이랑 교환하고 싶어요." },
-    { "role": "assistant", "content": "안녕하세요! 섬유유연제는 미개봉 새 제품이에요. 햇반은 몇 개 정도 주실 수 있나요?" },
-    { "role": "user", "content": "햇반 4개 드릴 수 있어요. 섬유유연제 용량은 어떻게 되나요?" }
-  ],
-  "opponent_style_profile": {
-    "tone": "친근하게",
-    "conversationStart": "인사 후 본론"
-  }
-}
-```
-
-응답 예시
-
-```
-{ "feedback": "필요한 개수와 조건을 구체적으로 제시한 점이 좋았어요. 다음번엔 교환 방식(직거래/택배)까지 먼저 제안해보면 대화가 더 빨리 진전될 수 있어요." }
-```
