@@ -23,8 +23,7 @@
 | 기능3 | POST | `/api/value/estimate-price` | 시세 검색 및 가치 범위(기준가/하한/상한) 산정 |
 | 기능4 | POST | `/api/chatbot/ask` | 정책 문서 검색(RAG) 기반 챗봇 답변 및 화면 이동 제안 |
 | 기능5 | POST | `/api/search/rank-candidates` | 취향 신호 기반 후보 물건 순위 매김 |
-| 기능6 | POST | `/api/chat/draft-opening-message` | 첫 메시지 초안 생성 |
-| 기능7 | POST | `/api/chat/refine-message` | 채팅 메시지 톤 다듬기 |
+| 기능6 | POST | `/api/chat/refine-message` | 채팅 메시지 톤 다듬기 |
 
 
 ---
@@ -345,65 +344,7 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 ---
 
-## 2.6 `POST /api/chat/draft-opening-message`
-
-### 기능
-교환 요청 정보와 양측 거래·대화스타일 프로필을 반영해 첫 메시지 초안 텍스트를 생성한다.
-
-### Request
-
-| 필드 | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `chat_room_id` | string | O | 채팅방 식별자. Backend가 양측 프로필을 내부 조회 |
-| `requested_item.item_id` | string | O | 요청 대상 물건 ID |
-| `requested_item.quantity` | number | O | 요청 수량 |
-| `offered_items[].item_id` | string | O | 제안한 물건 ID (1개 이상) |
-| `offered_items[].quantity` | number | O | 제안 물건별 수량 |
-
-요청 예시
-
-```
-{
-  "chat_room_id": "room_20260903_01",
-  "requested_item": { "item_id": "item_456", "quantity": 1 },
-  "offered_items": [{ "item_id": "item_123", "quantity": 1 }]
-}
-```
-
-### Response
-
-| 필드 | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `draft_message` | string | O | 입력창에 채워질 초안 메시지 텍스트 |
-
-응답 예시
-
-```
-{ "draft_message": "안녕하세요! 섬유유연제랑 햇반 교환 문의드려요. 혹시 교환 가능하실까요?" }
-```
-
-### 내부 처리
-`claude-haiku-5` (텍스트만 다루는 단순 조합형 생성). 요청/제안 물건 정보와 상대방 프로필 3항목(말투/대화 시작/설명 스타일)을 반영해 첫 인사 메시지 초안 1개 작성. 가격·교환비율 언급 금지, 상대 프로필 없으면 내 프로필로 폴백.
-
-### 에러 케이스
-
-| 상태 코드 | 상황 | 응답 예시 |
-| --- | --- | --- |
-| 400 | chat_room_id가 없음 | `{"error": "missing_chat_room_id"}` |
-| 400 | requested_item이 없거나 item_id/quantity 누락 | `{"error": "missing_requested_item"}` |
-| 400 | offered_items가 없거나 빈 배열 | `{"error": "missing_offered_items"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "메시지 초안 생성 중 오류가 발생했습니다."}` |
-
-### 실패 시 처리 정책
-- 500으로 실패해도 채팅방 개설 자체는 막지 않는다. 입력창을 빈 상태로 두고 사용자가 직접 작성하게 한다.
-- 보조 기능이므로 실패 영향 범위를 초안 텍스트 부재로 한정한다 (2.3처럼 등록을 차단하지 않음).
-- 프로필은 회원가입 시 필수 입력이라 항상 존재한다고 가정, "프로필 없음" 에러는 두지 않는다.
-
----
-
-## 2.7 `POST /api/chat/refine-message`
+## 2.6 `POST /api/chat/refine-message`
 
 ### 기능
 사용자가 입력한 메시지의 내용은 유지한 채 표현을 상대방 톤에 맞게 다듬는다.
@@ -412,8 +353,9 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| `chat_room_id` | string | O | 채팅방 식별자. Backend가 양측 프로필을 내부 조회 |
-| `original_text` | string | O (공백/빈 문자열 불가) | 사용자가 작성한 원본 메시지 |
+| `original_text` | string | O | 사용자가 작성한 원본 메시지. 공백/빈 문자열 불가 |
+| `my_profile` | object | O | 메시지를 작성하는 사용자의 대화·거래 성향 정보 |
+| `opponent_profile` | object | O | 상대방의 대화·거래 성향 정보 |
 
 요청 예시
 
@@ -644,22 +586,7 @@ Claude API (claude-sonnet-5)
 ```
 AI 서버는 이미 필터링·조회가 끝난 데이터를 받아 "순위를 매기는" 역할만 한다. 취향 신호가 전부 비어 있으면 AI 서버는 아예 호출되지 않는다.
 
-## 3.6 `/api/chat/draft-opening-message`
-
-```
-[Frontend] 교환 요청 버튼 클릭 → 채팅방 개설과 동시에 호출
-      │
-      ▼
-[Backend] 참여자 검증 + 교환 요청 정보/양측 프로필 조회
-      ▼
-[AI Server] → [Claude] 초안 생성
-      │
-      ▼
-[Frontend] 입력창에 텍스트로 노출 (자동 전송 아님)
-```
-교환 요청 확정과 채팅방 개설, 초안 생성 호출은 하나의 흐름 안에서 이어지므로 그 사이 데이터 변경 가능성은 설계상 고려하지 않는다.
-
-## 3.7 `/api/chat/refine-message`
+## 3.6 `/api/chat/refine-message`
 
 ```
 [Frontend] 메시지 작성 완료 후 [AI 다듬기] 클릭
@@ -843,25 +770,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 { "results": ["item_101", "item_102"] }
 ```
 
-## 4.6 `POST /api/chat/draft-opening-message`
-
-요청 예시
-
-```
-{
-  "chat_room_id": "room_20260903_01",
-  "requested_item": { "item_id": "item_456", "quantity": 1 },
-  "offered_items": [{ "item_id": "item_123", "quantity": 1 }]
-}
-```
-
-응답 예시
-
-```
-{ "draft_message": "안녕하세요! 섬유유연제랑 햇반 교환 문의드려요. 혹시 교환 가능하실까요?" }
-```
-
-## 4.7 `POST /api/chat/refine-message`
+## 4.6 `POST /api/chat/refine-message`
 
 요청 예시
 
