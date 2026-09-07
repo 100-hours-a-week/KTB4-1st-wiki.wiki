@@ -6,13 +6,6 @@
 flowchart TD
     FE[Frontend] --> BE[Backend] --> AI["AI Server (FastAPI)"]
 
-    subgraph MULTI["멀티스텝 파이프라인 대상"]
-        direction TB
-        F1["기능1 · 사진 등록<br/>검열→식별→초안 (1콜 내 3단계)"]
-        F2["기능2 · 텍스트검증<br/>정규식→분류기→LLM 캐스케이드"]
-        F3["기능3 · 가격검색<br/>웹검색→추출→구조화"]
-    end
-
     subgraph SINGLE["단일 호출 / 대상 제외"]
         direction TB
         F4["기능4 · 챗봇<br/>(RAG는 단계5에서 별도 다룸)"]
@@ -21,6 +14,15 @@ flowchart TD
         F7["기능7 · 채팅다듬기"]
         F8["기능8 · 협상시뮬레이션"]
     end
+
+    subgraph MULTI["멀티스텝 파이프라인 대상"]
+        direction TB
+        F1["기능1 · 사진 등록<br/>검열→식별→초안 (1콜 내 3단계)"]
+        F2["기능2 · 텍스트검증<br/>정규식→분류기→LLM 캐스케이드"]
+        F3["기능3 · 가격검색<br/>웹검색→추출→구조화"]
+    end
+
+    
 
     AI --> F1
     AI --> F2
