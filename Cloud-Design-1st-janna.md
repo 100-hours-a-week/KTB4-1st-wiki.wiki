@@ -202,7 +202,8 @@ DAU가 30이기에 일반적인 운영 환경 기준이 아닌, 기본 구동이
 * **SpringBoot: 1GB**
   * JVM 힙, metaspace, TreadPool 등 축소 시 충분할 것으로 예상
 
-
+* Certbot: 128MB
+  * 상시 구동되지 않고, SSL 인증서 갱신을 위해 60일 주기로 실행될 임시 컨테이너
 
 ---
 
@@ -255,19 +256,13 @@ small과 medium을 현재 상황에서 명확히 결정하기에는 개발 팀�
 1대의 EC2 인스턴스에 여러 컨테이너를 다룰 때는 Docker Compose를 활용하면 선언적으로 배포/운영할 수 있다.<br>
 => 구성 요소들의 전반적인 배포 환경을 한 개의 파일에서 확인할 수 있고, 일관적으로 배포할 수 있다.
 <details>
-<summary> EBS 마운트 디렉터리 생성 </summary>
+<summary> EBS 마운트 </summary>
 <div markdown="1">
 
-EBS 마운트 경로 아래 디렉터리 생성
-```
-sudo mkdir -p /data/mysql /data/mongodb /data/nginx/conf.d /data/nginx/certbot /data/frontend
-```
-컨테이너 내부 UID에 맞춘 권한 설정
-```
-sudo chown -R 999:999 /data/mysql
-sudo chown -R 999:999 /data/mongodb
-sudo chmod 755 /data/frontend
-```
+EBS 마운트 경로 `/var/lib/docker/volumes/`로 지정<br>
+=> Docker 엔진이 하위 스토리지 자동 생성<br>
+=> 컨테이너 실행 시 내부 UID에 맞춰 디렉터리 권한 자동 설정
+
 </div>
 </details>
 
@@ -298,7 +293,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     volumes:
-      - /data/mysql:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     deploy:
       resources:
         limits:
@@ -331,7 +326,7 @@ services:
     # WiredTiger 캐시를 256MB로 명시적 제한하여 OOM Crash 방지
     command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
     volumes:
-      - /data/mongodb:/data/db
+      - mongo-data:/data/db
     deploy:
       resources:
         limits:
@@ -444,9 +439,8 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - /data/nginx/conf.d:/etc/nginx/conf.d:ro
-      - /data/nginx/certbot:/etc/letsencrypt:ro
-      - /data/frontend:/usr/share/nginx/html:ro # React 빌드 산출물 마운트
+      - certbot-certs:/etc/letsencrypt:ro # 발급된 인증서
+      - certbot-challenge:/var/www/certbot:ro # Let's Encrypt 검증 파일
     depends_on:
       springboot:
         condition: service_healthy # 백엔드 기동 완료 후 라우팅 오픈
@@ -463,12 +457,26 @@ services:
     networks:
       - frontend-net
 
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    profiles: ["tools"] # 상시 구동할 필요가 없기 때문에 명시적으로 호출할 때만 동작
+    volumes:
+      - certbot-certs:/etc/letsencrypt:rw
+      - certbot-challenge:/var/www/certbot:rw
+
 # 네트워크 분리: DB/캐시는 외부에 노출되지 않도록 완전 격리
 networks:
   backend-net:
     driver: bridge
   frontend-net:
     driver: bridge
+
+volumes:
+  mysql-data:
+  mongo-data:
+  certbot-certs:
+  certbot-challenge:
 ```
 </div>
 </details>
