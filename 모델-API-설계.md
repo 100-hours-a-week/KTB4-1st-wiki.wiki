@@ -2,6 +2,7 @@
 
 바꾸까 서비스의 AI 서버(FastAPI)가 제공하는 API 명세입니다.
 
+> **에러 응답 공통 규칙**: 400/422(사용자가 고칠 수 있는 오류)는 항상 `message`를 포함해 구체적으로 안내한다. 500(`internal_error`, 서버·모델 처리 실패)은 사용자가 직접 고칠 수 있는 게 아니므로 `message` 없이 코드만 반환하고, 프론트가 공통 안내 문구("일시적인 오류입니다. 다시 시도해주세요")를 보여준다. `internal_error`는 AI 모델 요청 한도 초과·응답 지연·응답 파싱 실패 등, 1회 재시도 후에도 실패한 모든 기술적 오류를 통칭한다.
 
 ## 목차
 
@@ -78,13 +79,12 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 이미지 파일이 없거나 지원하지 않는 형식 | `{"error": "invalid_input"}` |
-| 413 | 이미지 파일 하나당 5mb 초과 | `{"error": "file_too_large"}` |
-| 422 | 검증된 이미지 (금지 품목) | `{"error": "prohibited_item", "message": "..."}` |
-| 422 | 검증된 이미지 (상품과 무관한 사진 포함) | `{"error": "unrelated_photo", "message": "..."}` |
-| 422 | 검증된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "multiple_items_mixed", "message": "..."}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
+| 400 | 이미지 파일이 없거나 지원하지 않는 형식 | `{"error": "invalid_input", "message": "이미지 파일이 없거나 지원하지 않는 형식이에요. jpg/jpeg/png/webp 파일을 올려주세요."}` |
+| 413 | 이미지 파일 하나당 5mb 초과 | `{"error": "file_too_large", "message": "이미지 파일 하나당 5MB를 초과했어요. 용량을 줄여 다시 업로드해주세요."}` |
+| 422 | 검증된 이미지 (금지 품목) | `{"error": "prohibited_item", "message": "거래할 수 없는 품목이 포함된 사진이에요. 다른 사진으로 다시 올려주세요."}` |
+| 422 | 검증된 이미지 (상품과 무관한 사진 포함) | `{"error": "unrelated_photo", "message": "상품과 무관한 사진이 섞여 있어요. 교환할 물건이 담긴 사진으로 다시 올려주세요."}` |
+| 422 | 검증된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "multiple_items_mixed", "message": "서로 다른 물건 사진이 섞여 있어요. 하나의 물건 사진만 올려주세요."}` |
+| 500 | AI 모델 처리 실패 (요청 한도 초과·응답 지연·응답 파싱 실패, 1회 재시도 후에도 실패) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
 - 요청이 실패하면(500 등) 검열 결과를 알 수 없으므로 등록을 진행할 수 없다. 재업로드/재시도를 안내한다.
@@ -114,7 +114,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ```
 
 ### Response
-> 성공(200) 시 응답 본문 없음. 상태 코드만으로 통과 여부를 판단하며, 422/500일 때만 본문의 `message`를 확인한다.
+> 성공(200) 시 응답 본문 없음. 상태 코드만으로 통과 여부를 판단하며, 422/500일 때만 본문의 `message`(422) 또는 `error`(500)를 확인한다.
 
 ### 내부 처리
 `claude-haiku-5` (텍스트 전용, 기능1보다 가볍고 빠른 모델). 욕설/비속어/혐오 표현, 금지 품목 언급, 사기성 문구, 개인 연락처 노출, 가격 언급, 광고성 스팸, 서로 무관한 여러 물건 혼재 — 7가지 기준으로 검증하고 애매하면 차단하도록 지시하는 프롬프트 사용. `isAppropriate` 값에 따라 200/422로 매핑한다.
@@ -123,18 +123,16 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 제목이 없음 | `{"error": "missing_title"}` |
-| 400 | 내용이 없음 | `{"error": "missing_content"}` |
-| 422 | 욕설·비속어·혐오 표현 | `{"error": "offensive_language"}` |
-| 422 | 금지 품목 언급 | `{"error": "prohibited_item"}` |
-| 422 | 사기성 문구 | `{"error": "fraud_language"}` |
-| 422 | 개인 연락처 노출 | `{"error": "personal_contact"}` |
-| 422 | 가격 언급 | `{"error": "price_mention"}` |
-| 422 | 광고성 스팸 | `{"error": "spam_content"}` |
-| 422 | 서로 다른 물건 여러 개가 하나의 게시물에 섞임 | `{"error": "multiple_items_mixed"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
+| 400 | 제목이 없음 | `{"error": "missing_title", "message": "제목을 입력해주세요."}` |
+| 400 | 내용이 없음 | `{"error": "missing_content", "message": "상세 내용을 입력해주세요."}` |
+| 422 | 욕설·비속어·혐오 표현 | `{"error": "offensive_language", "message": "부적절한 표현이 포함되어 있어요. 표현을 다듬어 다시 시도해주세요."}` |
+| 422 | 금지 품목 언급 | `{"error": "prohibited_item", "message": "거래할 수 없는 품목이 언급되어 있어요. 내용을 확인해주세요."}` |
+| 422 | 사기성 문구 | `{"error": "fraud_language", "message": "사기 의심 표현이 포함되어 있어요. 내용을 확인해주세요."}` |
+| 422 | 개인 연락처 노출 | `{"error": "personal_contact", "message": "개인 연락처는 채팅으로만 주고받을 수 있어요. 게시글에서 연락처를 제거해주세요."}` |
+| 422 | 가격 언급 | `{"error": "price_mention", "message": "게시글에는 가격을 직접 언급할 수 없어요. 가격 관련 내용은 제거해주세요."}` |
+| 422 | 광고성 스팸 | `{"error": "spam_content", "message": "광고성 문구가 포함되어 있어요. 내용을 확인해주세요."}` |
+| 422 | 서로 다른 물건 여러 개가 하나의 게시물에 섞임 | `{"error": "multiple_items_mixed", "message": "서로 다른 물건이 하나의 게시물에 섞여 있어요. 하나의 물건만 등록해주세요."}` |
+| 500 | AI 모델 처리 실패 (요청 한도 초과·응답 지연·응답 파싱 실패, 1회 재시도 후에도 실패) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
 - 요청 실패 시(500 등) 등록을 진행할 수 없다. 재시도를 안내한다.
@@ -206,13 +204,11 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | 제목(title) 누락 | `{"error": "missing_title"}` |
-| 400 | 상세 설명(content) 누락 | `{"error": "missing_content"}` |
-| 400 | 가치 허용 범위(valueTolerance) 누락 | `{"error": "missing_value_tolerance"}` |
-| 400 | 거래 속도 선호도(tradeSpeed) 누락 | `{"error": "missing_trade_speed"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
+| 400 | 제목(title) 누락 | `{"error": "missing_title", "message": "제목을 입력해주세요."}` |
+| 400 | 상세 설명(content) 누락 | `{"error": "missing_content", "message": "상세 내용을 입력해주세요."}` |
+| 400 | 가치 허용 범위(valueTolerance) 누락 | `{"error": "missing_value_tolerance", "message": "가치 유연성 값을 입력해주세요."}` |
+| 400 | 거래 속도 선호도(tradeSpeed) 누락 | `{"error": "missing_trade_speed", "message": "판매 속도 선호도 값을 입력해주세요."}` |
+| 500 | AI 모델 처리 실패 (요청 한도 초과·응답 지연·응답 파싱 실패, 1회 재시도 후에도 실패) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
 - 기능2 통과 직후 동기로 호출된다. 실패 시(500) 가치 데이터를 알 수 없으므로 등록을 차단하고 재시도를 안내한다.
@@ -266,9 +262,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
 | 400 | 입력창에 아무 입력이 없음 | `{"error": "empty_message", "message": "메시지를 입력해주세요"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
+| 500 | AI 모델 처리 실패 (요청 한도 초과·응답 지연·응답 파싱 실패, 1회 재시도 후에도 실패) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
 - 실패 시(500) 채팅창에 오류 메시지와 재전송 버튼 표시. 다른 화면에 영향 없음.
@@ -331,13 +325,11 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
-| 400 | candidates가 비어있음 | `{"error": "missing_candidates"}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response"}` |
+| 400 | candidates가 비어있음 | `{"error": "missing_candidates", "message": "추천할 후보 물건이 없어요."}` |
+| 500 | AI 모델 처리 실패 (요청 한도 초과·응답 지연·응답 파싱 실패, 1회 재시도 후에도 실패) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
-- Claude API 실패(500)는 기술적 오류이므로 fallback 없이 그대로 에러 처리.
+- AI 모델 처리 실패(500)는 기술적 오류이므로 fallback 없이 그대로 에러 처리.
 - candidates가 비어있는 400 호출은 정상 흐름에선 발생하지 않아야 하며, 방어적으로만 처리.
 - `results: []`는 오류가 아니라 정상 응답(취향에 맞는 후보 없음)으로 간주.
 - 취향 신호가 전부 없으면 이 엔드포인트는 아예 호출되지 않는다.
@@ -405,9 +397,7 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
 | 400 | `original_text`가 빈 문자열이거나 공백만 있음 | `{"error": "empty_text", "message": "다듬을 메시지를 먼저 입력해주세요."}` |
-| 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
-| 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
-| 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
+| 500 | AI 모델 처리 실패 (요청 한도 초과·응답 지연·응답 파싱 실패, 1회 재시도 후에도 실패) | `{"error": "internal_error"}` |
 
 ### 실패 시 처리 정책
 - 500 실패 시 원본 텍스트를 입력창에 그대로 유지, 사용자가 원문 전송 또는 직접 수정 가능.
