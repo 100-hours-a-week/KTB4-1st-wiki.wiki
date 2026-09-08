@@ -18,8 +18,8 @@
 
 | 기능 번호 | Method | Endpoint | 기능 |
 | --- | --- | --- | --- |
-| 기능1 | POST | `/api/vision/analyze-item` | 상품 이미지 1~3장으로 검열 + 제품 식별 + 등록용 제목/설명 초안 생성 |
-| 기능2 | POST | `/api/moderation/check-text` | 최종 제목·내용 검열 |
+| 기능1 | POST | `/api/vision/analyze-item` | 상품 이미지 1~3장으로 검증 + 제품 식별 + 등록용 제목/설명 초안 생성 |
+| 기능2 | POST | `/api/moderation/check-text` | 최종 제목·내용 검증 |
 | 기능3 | POST | `/api/value/estimate-price` | 시세 검색 및 가치 범위(기준가/하한/상한) 산정 |
 | 기능4 | POST | `/api/chatbot/ask` | 정책 문서 검색(RAG) 기반 챗봇 답변 및 화면 이동 제안 |
 | 기능5 | POST | `/api/search/rank-candidates` | 취향 신호 기반 후보 물건 순위 매김 |
@@ -35,7 +35,7 @@
 ## 2.1 `POST /api/vision/analyze-item`
 
 ### 기능
-상품 이미지 1~3장을 받아 (1) 부적절 콘텐츠 검열, (2) 제품 식별, (3) 등록용 제목·상세설명 초안 작성을 한 번의 Claude API 호출로 처리한다.
+상품 이미지 1~3장을 받아 (1) 부적절 콘텐츠 검증, (2) 제품 식별, (3) 등록용 제목·상세설명 초안 작성을 한 번의 Claude API 호출로 처리한다.
 
 ### Request
 
@@ -53,7 +53,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| isAppropriate | boolean | O | 사진 검열 결과 |
+| isAppropriate | boolean | O | 사진 검증 결과 |
 | rejectionReason | string | - | 부적절한 경우 사유, 적절하면 null |
 | title | string | O (confidence < 0.25이면 null) | 게시글 제목 |
 | content | string | O (confidence < 0.25이면 null) | 게시글 상세내용 |
@@ -72,7 +72,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ```
 
 ### 내부 처리
-`claude-sonnet-5` (비전 지원). 사진 1~3장을 함께 보고 검열(금지 품목/상품과 무관한 사진/서로 다른 물건 혼합 여부, 단 세트상품·클로즈업샷은 정상 처리), 제품 식별(불확실하면 null, confidence 표시), 등록용 title(30자 이내)·content(2000자 이내, 가격 언급 금지) 작성을 지시하는 프롬프트 사용. Claude 응답의 `isAppropriate`/`confidence` 값에 따라 AI 서버가 200/422/500으로 매핑한다.
+`claude-sonnet-5` (비전 지원). 사진 1~3장을 함께 보고 검증(금지 품목/상품과 무관한 사진/서로 다른 물건 혼합 여부, 단 세트상품·클로즈업샷은 정상 처리), 제품 식별(불확실하면 null, confidence 표시), 등록용 title(30자 이내)·content(2000자 이내, 가격 언급 금지) 작성을 지시하는 프롬프트 사용. Claude 응답의 `isAppropriate`/`confidence` 값에 따라 AI 서버가 200/422/500으로 매핑한다.
 
 ### 에러 케이스
 
@@ -80,9 +80,9 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 | --- | --- | --- |
 | 400 | 이미지 파일이 없거나 지원하지 않는 형식 | `{"error": "invalid_input"}` |
 | 413 | 이미지 파일 하나당 5mb 초과 | `{"error": "file_too_large"}` |
-| 422 | 검열된 이미지 (금지 품목) | `{"error": "prohibited_item", "message": "..."}` |
-| 422 | 검열된 이미지 (상품과 무관한 사진 포함) | `{"error": "unrelated_photo", "message": "..."}` |
-| 422 | 검열된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "multiple_items_mixed", "message": "..."}` |
+| 422 | 검증된 이미지 (금지 품목) | `{"error": "prohibited_item", "message": "..."}` |
+| 422 | 검증된 이미지 (상품과 무관한 사진 포함) | `{"error": "unrelated_photo", "message": "..."}` |
+| 422 | 검증된 이미지 (서로 다른 물건 여러 개 혼합) | `{"error": "multiple_items_mixed", "message": "..."}` |
 | 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
 | 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout"}` |
 
@@ -95,7 +95,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ## 2.2 `POST /api/moderation/check-text`
 
 ### 기능
-최종 확정된 제목과 상세내용을 검열해 게시 가능 여부를 판단한다.
+최종 확정된 제목과 상세내용을 검증해 게시 가능 여부를 판단한다.
 
 ### Request
 
@@ -117,7 +117,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 > 성공(200) 시 응답 본문 없음. 상태 코드만으로 통과 여부를 판단하며, 422/500일 때만 본문의 `message`를 확인한다.
 
 ### 내부 처리
-`claude-haiku-5` (텍스트 전용, 기능1보다 가볍고 빠른 모델). 욕설/비속어/혐오 표현, 금지 품목 언급, 사기성 문구, 개인 연락처 노출, 광고성 스팸, 서로 무관한 여러 물건 혼재 — 6가지 기준으로 검열하고 애매하면 차단하도록 지시하는 프롬프트 사용. `isAppropriate` 값에 따라 200/422로 매핑한다.
+`claude-haiku-5` (텍스트 전용, 기능1보다 가볍고 빠른 모델). 욕설/비속어/혐오 표현, 금지 품목 언급, 사기성 문구, 개인 연락처 노출, 광고성 스팸, 서로 무관한 여러 물건 혼재 — 6가지 기준으로 검증하고 애매하면 차단하도록 지시하는 프롬프트 사용. `isAppropriate` 값에 따라 200/422로 매핑한다.
 
 ### 에러 케이스
 
@@ -223,7 +223,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ## 2.4 `POST /api/chatbot/ask`
 
 ### 기능
-사용자 메시지를 받아 관련 정책 문서를 검색(RAG)하고, 정책 답변 생성 또는 화면 이동을 제안한다.
+사용자 메시지를 받아 관련 정책 문서를 검색(RAG)하고, 정책 답변 생성 또는 화면 이동(navigation)을 제안한다.
 
 ### Request
 
@@ -460,7 +460,7 @@ AI 서버 (FastAPI): 응답 매핑 처리
         │
    ┌────┴────┐
    ▼         ▼
-검열 실패    검열 통과
+검증 실패    검증 통과
 (422)       (200)
    │         │
    ▼    ┌────┴────┐
@@ -472,7 +472,7 @@ AI 서버 (FastAPI): 응답 매핑 처리
      title/content   title/content = null
      그대로 반환      직접 입력 안내
 ```
-검열(422)은 1~3장을 모두 함께 보고 판단하며, 세트 상품·클로즈업 샷은 정상으로 간주한다. "물건은 맞는데 흐릿하거나 애매한 사진"은 검열 대상이 아니다 — 통과(true)하되 confidence만 낮게 매겨진다.
+검증(422)은 1~3장을 모두 함께 보고 판단하며, 세트 상품·클로즈업 샷은 정상으로 간주한다. "물건은 맞는데 흐릿하거나 애매한 사진"은 검열 대상이 아니다 — 통과(true)하되 confidence만 낮게 매겨진다.
 
 ## 3.2 `/api/moderation/check-text`
 
@@ -482,21 +482,21 @@ POST /api/moderation/check-text 요청 수신
         │
         ▼
 Claude API (claude-haiku-5)
-제목·내용 검열 (JSON 응답)
+제목·내용 검증 (JSON 응답)
         │
         ▼
 AI 서버 (FastAPI): 응답 매핑 처리
         │
    ┌────┴────┐
    ▼         ▼
-검열 실패    검열 통과
+검증 실패    검증 통과
 (422)       (200, 본문 없음)
    │         │
    ▼         ▼
 텍스트 수정   다음 단계(가치 평가) 진행
 안내 반환    (등록·DB 저장은 이 API 범위 밖)
 ```
-"서로 무관한 여러 물건 혼재 금지" 기준은 3.1(사진 검열)에도 동일하게 적용된다. 통과 여부만 반환할 뿐, 실제 DB 저장이나 다음 단계 호출을 직접 수행하지 않는다.
+"서로 무관한 여러 물건 혼재 금지" 기준은 3.1(사진 검증)에도 동일하게 적용된다. 통과 여부만 반환할 뿐, 실제 DB 저장이나 다음 단계 호출을 직접 수행하지 않는다.
 
 ## 3.3 `/api/value/estimate-price`
 
@@ -631,7 +631,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 }
 ```
 
-응답 예시 (검열 실패, 422)
+응답 예시 (검증 실패, 422)
 
 ```
 {
