@@ -117,7 +117,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 > 성공(200) 시 응답 본문 없음. 상태 코드만으로 통과 여부를 판단하며, 422/500일 때만 본문의 `message`를 확인한다.
 
 ### 내부 처리
-`claude-haiku-5` (텍스트 전용, 기능1보다 가볍고 빠른 모델). 욕설/비속어/혐오 표현, 금지 품목 언급, 사기성 문구, 개인 연락처 노출, 광고성 스팸, 서로 무관한 여러 물건 혼재 — 6가지 기준으로 검증하고 애매하면 차단하도록 지시하는 프롬프트 사용. `isAppropriate` 값에 따라 200/422로 매핑한다.
+`claude-haiku-5` (텍스트 전용, 기능1보다 가볍고 빠른 모델). 욕설/비속어/혐오 표현, 금지 품목 언급, 사기성 문구, 개인 연락처 노출, 가격 언급, 광고성 스팸, 서로 무관한 여러 물건 혼재 — 7가지 기준으로 검증하고 애매하면 차단하도록 지시하는 프롬프트 사용. `isAppropriate` 값에 따라 200/422로 매핑한다.
 
 ### 에러 케이스
 
@@ -129,6 +129,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 | 422 | 금지 품목 언급 | `{"error": "prohibited_item"}` |
 | 422 | 사기성 문구 | `{"error": "fraud_language"}` |
 | 422 | 개인 연락처 노출 | `{"error": "personal_contact"}` |
+| 422 | 가격 언급 | `{"error": "price_mention"}` |
 | 422 | 광고성 스팸 | `{"error": "spam_content"}` |
 | 422 | 서로 다른 물건 여러 개가 하나의 게시물에 섞임 | `{"error": "multiple_items_mixed"}` |
 | 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited"}` |
@@ -353,8 +354,16 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | `original_text` | string | O | 사용자가 작성한 원본 메시지. 공백/빈 문자열 불가 |
-| `my_profile` | object | O | 메시지를 작성하는 사용자의 대화·거래 성향 정보 |
-| `opponent_profile` | object | O | 상대방의 대화·거래 성향 정보 |
+| `my_profile` | object | O | 메시지를 작성하는 사용자의 대화 스타일 정보 (3항목) |
+| `opponent_profile` | object | O | 상대방의 대화 스타일 정보 (3항목) |
+
+`my_profile` / `opponent_profile`은 동일한 3개 필드로 구성된다.
+
+| 필드 | 타입 | 옵션 예시 |
+| --- | --- | --- |
+| tone | string | 정중하게 / 친근하게 / 간결하게 |
+| explanation_style | string | 핵심만 짧게 / 적당히 설명 / 자세히 설명 |
+| opinion_expression | string | 분명하게 / 자연스럽게 / 부드럽게 |
 
 요청 예시
 
@@ -363,21 +372,13 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
   "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요",
   "my_profile": {
     "tone": "정중하게",
-    "conversation_start": "인사 후 본론",
     "explanation_style": "적당히 설명",
-    "proposal_style": "먼저 제안",
-    "condition_flexibility": "적당히 조율",
-    "opinion_expression": "분명하게",
-    "schedule_coordination": "먼저 시간 제안"
+    "opinion_expression": "분명하게"
   },
   "opponent_profile": {
     "tone": "친근하게",
-    "conversation_start": "가볍게 대화부터",
     "explanation_style": "자세히 설명",
-    "proposal_style": "상대 의견 먼저",
-    "condition_flexibility": "유연하게 조율",
-    "opinion_expression": "부드럽게",
-    "schedule_coordination": "상대 시간에 맞춤"
+    "opinion_expression": "부드럽게"
   }
 }
 ```
@@ -395,14 +396,15 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 ```
 
 ### 내부 처리
-`claude-haiku-5`. 원문의 사실관계(가격/수량/조건/날짜)는 절대 유지한 채, 표현만 항상 존댓말(프로필 무관)로 다듬고 이모지는 제거. 상대방 프로필 3항목(말투/설명 스타일/의견 표현)을 반영.
+`claude-haiku-5`. 두 층위로 구분해 처리한다.
+- **시스템 고정 규칙** (프로필과 무관하게 항상 적용): 원문의 사실관계(가격/수량/조건/날짜)는 절대 유지, 항상 존댓말 사용, 이모지 제거
+- **프로필 기반 조정** (말투/설명 스타일/의견 표현 3항목): `opponent_profile`을 중심 기준으로 반영하고, `my_profile`은 결과가 사용자 본인 스타일에서 크게 벗어나지 않도록 참고하는 보조 가드레일로 사용
 
 ### 에러 케이스
 
 | 상태 코드 | 상황 | 응답 예시 |
 | --- | --- | --- |
 | 400 | `original_text`가 빈 문자열이거나 공백만 있음 | `{"error": "empty_text", "message": "다듬을 메시지를 먼저 입력해주세요."}` |
-| 400 | `chat_room_id`가 없음 | `{"error": "missing_chat_room_id"}` |
 | 500 | Claude API 요청 한도 초과 (429) | `{"error": "claude_rate_limited", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
 | 500 | Claude API 응답 지연 (timeout) | `{"error": "claude_timeout", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
 | 500 | 응답 파싱 실패 (1회 재시도 후에도 실패) | `{"error": "invalid_model_response", "message": "메시지를 다듬는 중 오류가 발생했습니다."}` |
@@ -410,7 +412,7 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 ### 실패 시 처리 정책
 - 500 실패 시 원본 텍스트를 입력창에 그대로 유지, 사용자가 원문 전송 또는 직접 수정 가능.
 - "ㅇㅇ", "네" 같은 짧은 캐주얼 표현은 에러 처리하지 않고 존댓말 톤으로만 살짝 다듬어 반환될 수 있음.
-- 참여자 검증은 Backend가 미리 끝내므로, 이 API는 소유권을 재확인하지 않는다.
+- 참여자 검증과 프로필 조회는 Backend가 이 API 호출 전에 미리 끝내므로, 이 API 자체는 채팅방 식별자나 소유권을 별도로 확인하지 않는다.
 
 ---
 
@@ -601,7 +603,7 @@ AI 서버는 이미 필터링·조회가 끝난 데이터를 받아 "순위를 �
       ▼
 [Frontend] [적용하기] → 입력창 텍스트 교체 (전송 아님)
 ```
-[적용하기]는 입력창 텍스트 교체 동작일 뿐, 메시지 전송과는 분리된 별개의 사용자 행동이다.
+AI 서버 요청에는 채팅방 식별자가 포함되지 않으며, Backend가 넘겨주는 두 프로필(3항목씩)과 원문 텍스트만으로 동작하는 stateless 구조다. [적용하기]는 입력창 텍스트 교체 동작일 뿐, 메시지 전송과는 분리된 별개의 사용자 행동이다.
 
 ---
 
@@ -654,7 +656,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 응답 예시 (통과, 200)
 > 본문 없음 — 상태 코드 200만 반환.
 
-요청 예시 (차단 케이스)
+요청 예시 (차단 케이스 — 개인 연락처)
 
 ```
 {
@@ -667,6 +669,21 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 ```
 { "error": "personal_contact", "message": "개인 연락처는 채팅으로만 주고받을 수 있어요. 게시글에서 연락처를 제거해주세요." }
+```
+
+요청 예시 (차단 케이스 — 가격 언급)
+
+```
+{
+  "title": "햇반 210g 4개 교환해요",
+  "content": "미개봉 새 제품이고, 개당 1000원 정도로 생각하시면 돼요."
+}
+```
+
+응답 예시 (차단, 422)
+
+```
+{ "error": "price_mention", "message": "게시글에는 가격을 직접 언급할 수 없어요. 가격 관련 내용은 제거해주세요." }
 ```
 
 ## 4.3 `POST /api/value/estimate-price`
@@ -775,8 +792,17 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 
 ```
 {
-  "chat_room_id": "room_20260903_01",
-  "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요"
+  "original_text": "그건 좀 아닌 것 같은데요 다른 걸로 주세요",
+  "my_profile": {
+    "tone": "정중하게",
+    "explanation_style": "적당히 설명",
+    "opinion_expression": "분명하게"
+  },
+  "opponent_profile": {
+    "tone": "친근하게",
+    "explanation_style": "자세히 설명",
+    "opinion_expression": "부드럽게"
+  }
 }
 ```
 
@@ -785,4 +811,3 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ```
 { "refined_text": "말씀 주신 조건은 조금 어려울 것 같아요. 혹시 다른 물건으로 조율해볼 수 있을까요?" }
 ```
-
