@@ -255,7 +255,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ```
 
 ### 내부 처리
-`claude-sonnet-5`. 정책 문서 13개 섹션은 임베딩 모델로 사전 임베딩해 ChromaDB에 저장해두며(사용할 임베딩 모델은 별도 명시 예정), 사용자 메시지도 동일한 임베딩 모델로 임베딩해 ChromaDB에서 유사도 상위 1~2개 섹션을 검색(RAG)한 뒤 그 내용만 근거로 답변하거나, 화면 이동 요청이면 지정된 enum(MY_PAGE/ITEM_LIST/ITEM_ADD/CHAT_LIST/GROUP_MANAGE/INTEREST_LIST/INQUIRY) 중 하나로 이동 버튼을 제안하도록 지시. 문서에 없는 내용은 추측 금지, 답을 못 찾으면 1:1 문의로 안내.
+`claude-sonnet-5`. 정책 문서 13개 섹션은 임베딩 모델로 사전 임베딩해 ChromaDB에 저장해두며(사용할 임베딩 모델 : dragonkue/multilingual-e5-small-ko-v2), 사용자 메시지도 동일한 임베딩 모델로 임베딩해 ChromaDB에서 유사도 상위 1~2개 섹션을 검색(RAG)한 뒤 그 내용만 근거로 답변하거나, 화면 이동 요청이면 지정된 enum(MY_PAGE/ITEM_LIST/ITEM_ADD/CHAT_LIST/GROUP_MANAGE/INTEREST_LIST/INQUIRY) 중 하나로 이동 버튼을 제안하도록 지시. 문서에 없는 내용은 추측 금지, 답을 못 찾으면 1:1 문의로 안내.
 
 ### 에러 케이스
 
