@@ -117,7 +117,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 > 성공(200) 시 응답 본문 없음. 상태 코드만으로 통과 여부를 판단하며, 422/500일 때만 본문의 `message`(422) 또는 `error`(500)를 확인한다.
 
 ### 내부 처리
-`claude-haiku-5` (텍스트 전용, 기능1보다 가볍고 빠른 모델). 욕설/비속어/혐오 표현, 금지 품목 언급, 사기성 문구, 개인 연락처 노출, 가격 언급, 광고성 스팸, 서로 무관한 여러 물건 혼재 — 7가지 기준으로 검증하고 애매하면 차단하도록 지시하는 프롬프트 사용. `isAppropriate` 값에 따라 200/422로 매핑한다.
+`claude-haiku-4.5` (텍스트 전용, 기능1보다 가볍고 빠른 모델). 욕설/비속어/혐오 표현, 금지 품목 언급, 사기성 문구, 개인 연락처 노출, 가격 언급, 광고성 스팸, 서로 무관한 여러 물건 혼재 — 7가지 기준으로 검증하고 애매하면 차단하도록 지시하는 프롬프트 사용. `isAppropriate` 값에 따라 200/422로 매핑한다.
 
 ### 에러 케이스
 
@@ -255,7 +255,7 @@ images: hetbahn_pack1.jpg, hetbahn_pack2.jpg
 ```
 
 ### 내부 처리
-`claude-sonnet-5`. 정책 문서 13개 섹션은 임베딩 모델로 사전 임베딩해 ChromaDB에 저장해두며(사용할 임베딩 모델 : dragonkue/multilingual-e5-small-ko-v2), 사용자 메시지도 동일한 임베딩 모델로 임베딩해 ChromaDB에서 유사도 상위 1~2개 섹션을 검색(RAG)한 뒤 그 내용만 근거로 답변하거나, 화면 이동 요청이면 지정된 enum(MY_PAGE/ITEM_LIST/ITEM_ADD/CHAT_LIST/GROUP_MANAGE/INTEREST_LIST/INQUIRY) 중 하나로 이동 버튼을 제안하도록 지시. 문서에 없는 내용은 추측 금지, 답을 못 찾으면 1:1 문의로 안내.
+`claude-sonnet-5`. 정책 문서 12개 섹션은 임베딩 모델로 사전 임베딩해 ChromaDB에 저장해두며(사용할 임베딩 모델 : dragonkue/multilingual-e5-small-ko-v2), 사용자 메시지도 동일한 임베딩 모델로 임베딩해 ChromaDB에서 유사도 상위 1~2개 섹션을 검색(RAG)한 뒤 그 내용만 근거로 답변하거나, 화면 이동 요청이면 지정된 enum(MY_PAGE/ITEM_LIST/ITEM_ADD/CHAT_LIST/GROUP_MANAGE/INTEREST_LIST/INQUIRY) 중 하나로 이동 버튼을 제안하도록 지시. 문서에 없는 내용은 추측 금지, 답을 못 찾으면 1:1 문의로 안내.
 
 ### 에러 케이스
 
@@ -388,7 +388,7 @@ Backend가 필터링한 후보 물건 목록과 취향 신호를 받아 LLM으�
 ```
 
 ### 내부 처리
-`claude-haiku-5`. 두 층위로 구분해 처리한다.
+`claude-haiku-4.5`. 두 층위로 구분해 처리한다.
 - **시스템 고정 규칙** (프로필과 무관하게 항상 적용): 원문의 사실관계(가격/수량/조건/날짜)는 절대 유지, 항상 존댓말 사용, 이모지 제거
 - **프로필 기반 조정** (말투/설명 스타일/의견 표현 3항목): `opponent_profile`을 중심 기준으로 반영하고, `my_profile`은 결과가 사용자 본인 스타일에서 크게 벗어나지 않도록 참고하는 보조 가드레일로 사용
 
@@ -473,7 +473,7 @@ AI 서버 (FastAPI)
 POST /api/moderation/check-text 요청 수신
         │
         ▼
-Claude API (claude-haiku-5)
+Claude API (claude-haiku-4.5)
 제목·내용 검증 (JSON 응답)
         │
         ▼
@@ -526,7 +526,7 @@ AI 서버 (FastAPI)
 POST /api/chatbot/ask 요청 수신
         │
         ▼
-메시지 임베딩 → ChromaDB에서 13개 정책 섹션과 유사도 비교 → 상위 1~2개 추출
+메시지 임베딩 → ChromaDB에서 12개 정책 섹션과 유사도 비교 → 상위 1~2개 추출
         │
         ▼
 Claude API (claude-sonnet-5)
@@ -538,7 +538,7 @@ AI 서버 (FastAPI): 응답 파싱 및 반환
         ▼
 [프론트] answer 표시 + action 있으면 버튼 렌더링, 클릭 시 이동
 ```
-정책 문서 13개 섹션은 사전에 임베딩되어 ChromaDB에 저장되어 있으며, 매 요청마다 새로 계산하지 않는다. 3.1~3.3(물건 등록 흐름)과 달리 독립적인 기능이다.
+정책 문서 12개 섹션은 사전에 임베딩되어 ChromaDB에 저장되어 있으며, 매 요청마다 새로 계산하지 않는다. 3.1~3.3(물건 등록 흐름)과 달리 독립적인 기능이다.
 
 ## 3.5 `/api/search/rank-candidates`
 
