@@ -4,10 +4,13 @@
 - [[프론트엔드 위키|Frontend-Wiki]]
 - [[백엔드 위키|Backend-Wiki]]
 
-## [클라우드](https://github.com/100-hours-a-week/KTB4-1st-CLOUD/wiki)
+## [[클라우드|Cloud-Wiki]]
 
 - [[클라우드 위키|Cloud-Wiki]]
 - [클라우드 팀 위키(바로가기)](https://github.com/100-hours-a-week/KTB4-1st-CLOUD/wiki)
+- [[설계 1단계 - EC2 + Docker Compose 기반 초기 배포 설계|Cloud-Design-1st]]
+- [[설계 2단계 - CI(지속적 통합) 파이프라인 설계|Cloud-Design-2nd]]
+- [[설계 3단계 CD(지속적 배포) 파이프라인 설계|Cloud-Design-3rd]]
 
 
 ## 인공지능
