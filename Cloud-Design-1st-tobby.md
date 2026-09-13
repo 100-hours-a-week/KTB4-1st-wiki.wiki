@@ -71,7 +71,6 @@
 
 세션 평균 요청수
 
-
 | 구분            | 비율 | 요청 수   |
 | --------------- | ---- | --------- |
 | 신규            | 70%  | 26        |
@@ -112,20 +111,21 @@
 
 > 단일 인스턴스를 사용했을 때, CSP 간 비용 차이가 크지 않으므로 빠른 배포를 위해 팀원의 경험이 있는 AWS를 사용해 배포한다.
 
-1. 우리 서비스는 하나의 인스턴스를 사용할 것이다. 그런데 하나의 인스턴스만을 사용할 때에 CSP 간의 비용 차이가 적었다.(하단 비용 표 참조) 따라서 '적은 비용'이라는 기준에서는 CSP를 고를 수 없다고 판단했다.
-2. '빠른 배포' 기준에서는 점유율이 높아 레퍼런스가 많고 팀원의 사용 경험이 있는 AWS가 우수하다고 판단했다. 따라서 CSP로 AWS를 선택했다.
+1. 우리 서비스는 DAU가 30명이므로 하나의 인스턴스를 사용할 것이다. 그런데 하나의 인스턴스만을 사용할 때의 CSP 간의 비용 차이가 적었다.(하단 비용 표 참조) 따라서 '적은 비용'이라는 기준에서는 CSP를 고를 수 없다고 판단했다.
+2. '빠른 배포' 기준에서는 점유율이 높아 레퍼런스가 많고 팀원 모두의 사용 경험이 있는 AWS가 우수하다고 판단했다.
+
+- 따라서 CSP로 AWS를 선택했다.
 
 ### 대표 클라우드 3사 t3.medium 급 인스턴스 비교
 
 - 대상: 대표 CSP 3사(AWS, Azure, GCP)
 - 기준 조건: Ubuntu, 온디맨드(Pay-As-You-Go), 한 달 730시간 가동, 순수 컴퓨팅 인스턴스 비용만 고려
 
-
-| 클라우드 (CSP) | 인스턴스 유형 | CPU / RAM 사양 | 시간당 요금 (USD)                                                                            | 한 달 요금 (USD) | 특징 및 CPU 방식                                                                                                                    |
-| -------------- | ------------- | -------------- | -------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **AWS**        | `t3.medium`   | 2 vCPU / 4 GiB | [$0.052](https://aws.amazon.com/ko/ec2/pricing/on-demand/)                                   | $37.96           | • 버스터블(Burstable) 인스턴스<br>• 기본 성능 기준 초과 시 크레딧 소모                                                            |
-| **Azure**      | `B2als v2`    | 2 vCPU / 4 GiB | [$0.0468](https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/#pricing) | $34.16           | • 크레딧 기반 버스트 지원<br>• AMD가 더 저렴(인텔은 t3.medium과 동일)                                                             |
-| **GCP**        | `e2-medium`   | 1 vCPU / 4 GB  | [$0.04298286](https://cloud.google.com/products/compute/pricing/general-purpose)             | $31.38           | • E2 공유 코어 방식<br>• 기본 부하가 적은 웹/API 서버에 최적화<br>• 월정액을 가입하지 않아도 자동으로 사용 기간에 대해 할인 적용 |
+| 클라우드 (CSP) | 인스턴스 유형     | CPU / RAM 사양   | 시간당 요금 (USD)                                                                                | 한 달 요금 (USD) | 특징 및 CPU 방식                                                                        |
+| ---------- | ----------- | -------------- | ------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------- |
+| **AWS**    | `t3.medium` | 2 vCPU / 4 GiB | [$0.052](https://aws.amazon.com/ko/ec2/pricing/on-demand/)                                  | $37.96       | • 버스터블(Burstable) 인스턴스<br>• 기본 성능 기준 초과 시 크레딧 소모                                   |
+| **Azure**  | `B2als v2`  | 2 vCPU / 4 GiB | [$0.052](https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/#pricing) | $37.96       | • 크레딧 기반 버스트 지원<br>• AMD가 더 저렴(인텔은 t3.medium과 동일)                                  |
+| **GCP**    | `e2-medium` | 2 vCPU / 4 GB  | [$0.04298286](https://cloud.google.com/products/compute/pricing/general-purpose)            | $31.38       | • E2 공유 코어 방식<br>• 기본 부하가 적은 웹/API 서버에 최적화<br>• 월정액을 가입하지 않아도 자동으로 사용 기간에 대해 할인 적용 |
 
 버스터블 클래스의 크레딧 개념
 
@@ -190,158 +190,6 @@
 
 ### Docker Compose 구성
 
-<details>
-<summary><b>'Infra-Admin' IAM 그룹에 적용할 JSON 전문 (클릭하여 펼치기)</b></summary>
-
-```JSON
-services:
-  # 1. 리버스 프록시 및 SSL 종료
-  nginx:
-    image: nginx:alpine
-    container_name: nginx
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./certbot/conf:/etc/letsencrypt:ro
-      - ./certbot/www:/var/www/certbot:ro
-    depends_on:
-      - frontend
-      - backend
-    networks:
-      - network
-    deploy:
-      resources:
-        limits:
-          memory: 128M
-
-  # 2. SSL 인증서 자동 갱신
-  certbot:
-    image: certbot/certbot:latest
-    container_name: certbot
-    restart: unless-stopped
-    volumes:
-      - ./certbot/conf:/etc/letsencrypt
-      - ./certbot/www:/var/www/certbot
-    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12d & wait $${!}; done;'"
-    networks:
-      - network
-
-  # 3. 프론트엔드
-  frontend:
-    image: ghcr.io/your-org/frontend:latest
-    container_name: frontend
-    restart: always
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - NEXT_PUBLIC_API_URL=https://your-domain.com/api # CSR 브라우저 호출용
-      - INTERNAL_API_URL=http://backend:8080           # SSR 서버 내부 호출용
-    expose:
-      - "3000"
-    depends_on:
-      - backend
-    networks:
-      - network
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-
-  # 4. 백엔드
-  backend:
-    image: ghcr.io/your-org/backend:latest
-    container_name: backend
-    restart: always
-    environment:
-      - SPRING_PROFILES_ACTIVE=prod
-      - DB_URL=jdbc:postgresql://postgres:5432/db
-      - DB_USERNAME=user
-      - DB_PASSWORD=your_db_password
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - AI_SERVER_URL=http://ai:8000
-      - AWS_S3_BUCKET=user-images
-    expose:
-      - "8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    networks:
-      - network
-    deploy:
-      resources:
-        limits:
-          memory: 1024M
-
-  # 5. AI 서버 (FastAPI)
-  ai:
-    image: ghcr.io/your-org/ai:latest
-    container_name: ai
-    restart: always
-    environment:
-      - ENV=production
-      - OPENAI_API_KEY=your_openai_key
-    expose:
-      - "8000"
-    networks:
-      - network
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-
-  # 6. DB (PostgreSQL) - EBS 볼륨 마운트로 데이터 영속화
-  postgres:
-    image: postgres:16-alpine
-    container_name: postgres
-    restart: always
-    environment:
-      POSTGRES_DB: db
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: your_db_password
-    volumes:
-      - ./data/postgres:/var/lib/postgresql/data
-    expose:
-      - "5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d db"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - network
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-
-  # 7. 캐시/세션 (Redis)
-  redis:
-    image: redis:7.0-alpine
-    container_name: redis
-    restart: always
-    command: redis-server --appendonly yes --requirepass your_redis_password
-    volumes:
-      - ./data/redis:/data
-    expose:
-      - "6379"
-    networks:
-      - network
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-
-networks:
-  network:
-    driver: bridge
-```
-</details>
 
 # 4. AWS 환경 배포 및 운영
 
@@ -596,7 +444,7 @@ e.g. 120명의 유저가 물건을 10개, 물건 당 3장의 사진 -> nGB
 > 퍼블릭 이미지 배포 시 세 도구 모두 무료이므로, 별도의 외부 계정 연동이나 시크릿 발급 없이 빠르고 편리하게 GitHub 생태계에서 관리할 수 있는 GHCR을 사용한다.
 
 - Public 컨테이너 레지스트리, 소수의 docker 이미지 빌드/업로드 조건에서는 [Docker hub](https://www.docker.com/pricing/), [AWS ECR](https://aws.amazon.com/ko/ecr/pricing/), [GHCR](https://docs.github.com/ko/billing/concepts/product-billing/github-packages) 세 컨테이너 레지스트리 모두 무료
-- CI/CD 단계에서 Docker hub와 ECR은 각각 시크릿 관리가 필요하지만, GHCR는 github actions에서 제공하는 토큰을 사용할 수 있어 편리하다.(`${{ secrets.GITHUB_TOKEN }}`)
+- CI/CD 단계에서 Docker hub와 ECR은 각각 시크릿 관리가 필요하지만, GHCR는 github에서 제공하는 인증 토큰을 사용할 수 있어 편리하다.(`${{ secrets.GITHUB_TOKEN }}`)
 
 ### (4) 메트릭 기반 장애 인지
 
@@ -611,14 +459,9 @@ e.g. 120명의 유저가 물건을 10개, 물건 당 3장의 사진 -> nGB
 - 전체 서비스 중단: EC2 인스턴스 1대에 장애가 발생하면 웹, API, DB, AI까지 모든 서비스가 즉시 중단된다.
 - 무중단 배포 불가: 단일 인스턴스로 배포하므로 새 버전을 배포할 때 컨테이너 재시작 동안 서비스 중단(다운타임)이 발생한다.
 
-## 2) 자원 경쟁 및 장애 전파
-
-- 백엔드, AI, DB, Redis가 단일 서버의 자원을 공유하는 상태에서, 만약 AI 모델 호출이나 무거운 DB 쿼리로 인해 메모리가 고갈(OOM)되면, 백엔드와 DB까지 함께 강제 종료될 수 있다.
-
-## 3) 데이터 안정성 및 백업 한계
+## 2) 데이터 안정성 및 백업 한계
 
 - 복구 기능 부재: 관리형 RDS가 제공하는 자동 다중화(Multi-AZ), 실시간 시점 복원, 자동 장애 복구가 지원되지 않는다.
-- 별도의 수동 스냅샷 스케줄러를 두지 않으면, 인스턴스/디스크 장애 시 최근 데이터가 유실될 위험이 있다.
 
 ## 4) 수평적 확장(Scale-out) 불가
 
