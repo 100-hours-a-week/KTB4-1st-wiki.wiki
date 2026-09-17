@@ -72,3 +72,52 @@ Git/GitHub은 버전 태그에 `v`를 붙이는 게 관례이고(`v1.0.1`), Dock
 
 **Q. dev에도 태그를 달아야 하나요?**
 아니오. dev는 기존처럼 `dev` 브랜치에 push하기만 하면 `latest`와 `dev-<short SHA>` 태그가 자동으로 붙는다. 시맨틱 버전은 main(release 태그)에만 존재한다.
+
+## Release 따라하기
+
+1. 레포지토리의 Relese 들어가기
+
+<img alt="Image" src="https://github.com/user-attachments/assets/0b4d2679-9773-4eea-9ad1-3b1ffdb9c43e" />
+
+2. Create new releases 클릭
+
+<img alt="Image" src="https://github.com/user-attachments/assets/dc67d67f-856e-41b6-8b01-699e3cd3f6a7" />
+
+3. release 생성
+
+<img alt="Image" src="https://github.com/user-attachments/assets/9c08dd04-0bee-4a02-a1de-eee3b33307b6" />
+
+3-1. 버전 작성
+
+새 버전은 git tag를 새로 만들어서 작성합니다. "v0.0.0" 형식으로 작성합니다. 이전 버전 태그를 선택할 수 있습니다.
+
+<img alt="Image" src="https://github.com/user-attachments/assets/3c2b4a71-c161-445d-9edf-68e719ce0780" />
+
+<img alt="Image" src="https://github.com/user-attachments/assets/3ff2c4c1-70c2-4cec-ae59-5a05bc06031b" />
+
+3-2. Release 할 브랜치 선택
+
+저희 팀은 main의 내용물만 배포하므로 main으로 선택합니다.
+(지금은 테스트 상 dev로 선택했습니다.)
+
+<img alt="Image" src="https://github.com/user-attachments/assets/9747d020-d0e1-4baa-85da-d62ff4f46ec5" />
+
+3-3. Release 내용 작성 (선택)
+
+<img alt="Image" src="https://github.com/user-attachments/assets/bac4fbeb-17d3-4816-a5e8-d54053eba4fe" />
+
+변경 사항을 작성할 수 있습니다. Generate release note를 누르면 이전까지의 작업 내용을 가져옵니다.
+
+<img alt="Image" src="https://github.com/user-attachments/assets/823d9eea-33b2-4a1b-a9c0-138f85a87603" />
+
+3-3. publish release
+
+<img  alt="Image" src="https://github.com/user-attachments/assets/59b22fa2-c790-4263-a19c-e311c3694c60" />
+
+4. 이후 Github Actions가 이미지를 빌드하고 GHCR에 배포합니다.
+
+<img alt="Image" src="https://github.com/user-attachments/assets/01990f9d-7500-4f4d-9778-778041896d1d" />
+
+<img alt="Image" src="https://github.com/user-attachments/assets/df77b2e9-bea3-41d8-af18-1569e9141c50" />
+
+<img alt="Image" src="https://github.com/user-attachments/assets/57f61669-6004-41a6-9248-8bc8003d6282" />
