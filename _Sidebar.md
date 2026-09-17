@@ -5,6 +5,7 @@
 - [[버전 관리 가이드 v1|배포-Docker-이미지의-시맨틱-버전-관리-가이드]]
 
 ## 프론트엔드
+
 - [[1단계. 기술 검토 및 스택 선정]]
 - [[2단계. 유저 플로우 차트 작성]]
 - [[3단계. 프로젝트 도메인 테크스펙 작성]]
@@ -14,10 +15,11 @@
 
 - [[백엔드 위키|Backend-Wiki]]
 
-## [[클라우드|Cloud-Wiki]]
+## 클라우드
 
-- [[클라우드 위키|Cloud-Wiki]]
-- [클라우드 팀 위키(바로가기)](https://github.com/100-hours-a-week/KTB4-1st-CLOUD/wiki)
+- [[클라우드 위키 홈|Cloud-Wiki]]
+- [클라우드 레포(바로가기)](https://github.com/100-hours-a-week/KTB4-1st-CLOUD)
+- [클라우드 레포 위키(바로가기)](https://github.com/100-hours-a-week/KTB4-1st-CLOUD/wiki)
 
 ### 클라우드 설계
 
