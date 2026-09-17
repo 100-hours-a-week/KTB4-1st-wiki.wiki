@@ -75,16 +75,17 @@ import 순서 |
 
 타입 | 설명
 -- | --
-build | 
-chore | 
-content | 
-docs | 
-feat | 
-fix | 
-refactor | 
-style | 
-test | 
-deploy | 
+build | 빌드 시스템, 빌드 스크립트, 패키지 매니저 설정 등 빌드 관련 변경
+chore | 코드 로직에 영향 없는 잡다한 작업 (설정 파일, 의존성 버전 업데이트 등)
+content | 문서가 아닌 콘텐츠성 데이터 변경 (정적 텍스트, 이미지, 초기 데이터 등)
+docs | 문서 추가/수정 (README, API 문서, 주석 등)
+feat | 새로운 기능 추가
+fix | 버그 수정
+refactor | 기능 변경 없이 코드 구조 개선
+style | 코드 포맷팅, 세미콜론, 공백 등 로직에 영향 없는 스타일 변경
+test | 테스트 코드 추가/수정
+deploy | 배포 관련 설정 및 스크립트 변경 (CI/CD, 배포 환경 설정 등)
+
 
 #### 커밋 메시지 형식
 <pre><code>type: 제목 (#이슈번호)
