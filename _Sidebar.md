@@ -21,6 +21,15 @@
 - [[3단계. CD(지속적 배포) 파이프라인 설계|Cloud-Design-3rd]]
 - [[4단계. 컨테이너 기반 서비스 확장 및 운영 자동화 설계|Cloud-Design-4th]]
 
+### 클라우드 개발
+
+- [[v1 Dockerfile|Cloud-Dev-v1-Dockerfile]]
+
+#### CI
+
+- [[v1 CI - FE|Cloud-Dev-1st-CI-FE]]
+- [[v1 CI - BE|Cloud-Dev-1st-CI-BE]]
+- [[v1 CI - AI|Cloud-Dev-1st-CI-AI]]
 
 ## 인공지능
 - [[ [AI] 모델 API 설계|모델 API 설계]]
