@@ -210,6 +210,20 @@ v2에서는 v1과 달리, MAU가 20만명, peak RPS가 80으로 사용자층과 
 
 # 3. 컴포넌트 별 문제 해결
 
+## 1차 배포의 한계
+
+-   단일 장애점(SPOF)
+    -   모든 구성요소가 한 인스턴스에 포함되어 있어 인스턴스 정지, 커널 패닉, OOM 발생 시 서비스 전체 중단
+-   Tomcat Thread Pool 및 Connection 고갈
+    -   기본 임베디드 Tomcat Thread는 200개
+    -   FastAPI를 거쳐 LLM을 동기 호출하고 있어 응답 대기 시간 동안 Thread 미반환
+    -   Peak 시 Thread 고갈로 인해 전체 API 중단
+-   단일 호스트 I/O 및 메모리 병목
+    -   기존 MySQL 설정(buffer-pool-size=128M, max-connections=30)은 Peak 시 Connection 에러 발생
+    -   MySQL, MongoDB, OS 로그가 하나의 EBS 디스크 I/O를 공유하여 I/O 병목으로 인해 전체 시스템 중단
+-   다운타임
+    -   DAU 4만 명의 서비스는 상시 트래픽이 발생하는데, 주 1회 정기 배포 시 최대 5분의 In-Place 다운타임은 사용자 이탈과 직결된다.
+
 ## 핵심 전환 전략
 
 -   Scale-Up
