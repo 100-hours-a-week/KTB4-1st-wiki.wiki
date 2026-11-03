@@ -28,6 +28,7 @@
 - [[2단계. CI(지속적 통합) 파이프라인 설계|Cloud-Design-2nd]]
 - [[3단계. CD(지속적 배포) 파이프라인 설계|Cloud-Design-3rd]]
 - [[4단계. 컨테이너 기반 서비스 확장 및 운영 자동화 설계|Cloud-Design-4th]]
+- [[5단계. Kubernetes 기반 운영 플랫폼 설계|Cloud-Design-5th]]
 
 ### 클라우드 개발
 
